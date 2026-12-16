@@ -403,3 +403,30 @@ body {
 img.pixel-icon {
   image-rendering: auto;
 }
+
+/* Bildschirme scrollen selbst: Inhalte dürfen nicht zusammengedrückt werden
+   (sonst wurden z. B. die Shop-Reiter auf 18px gequetscht und waren nicht antippbar) */
+.home > *,
+.puzzle > * {
+  flex-shrink: 0;
+}
+
+/* Shop-Reiter umbrechen statt seitlich scrollen */
+.tabs {
+  flex-wrap: wrap;
+  justify-content: center;
+  overflow: visible !important;
+  row-gap: 10px;
+}
+
+/* Leistung: Hintergrund und Bildschirme als eigene Ebenen, damit das animierte
+   Hintergrundbild nicht bei jedem Bild alles neu zeichnen lässt */
+.bg-layer {
+  transform: translateZ(0);
+  will-change: transform;
+}
+
+.home,
+.puzzle {
+  transform: translateZ(0);
+}
