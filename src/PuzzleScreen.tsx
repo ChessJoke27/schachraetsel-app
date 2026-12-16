@@ -204,14 +204,6 @@ export default function PuzzleScreen({ puzzle, onResult, onNext, onHome }: Props
       <div className="actions">
         {done ? (
           <>
-            <a
-              className="secondary"
-              href={`https://lichess.org/training/${puzzle.id}`}
-              target="_blank"
-              rel="noreferrer"
-            >
-              Auf Lichess ansehen
-            </a>
             <button className="primary" onClick={onNext}>
               Nächstes Rätsel
             </button>

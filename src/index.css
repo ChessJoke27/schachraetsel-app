@@ -130,31 +130,8 @@ h1 {
   color: var(--muted);
 }
 
-.segmented {
-  margin-top: 16px;
-  display: flex;
-  width: min(360px, 100%);
-  background: var(--bg-light);
-  border-radius: 12px;
-  padding: 4px;
-}
 
-.segmented button {
-  flex: 1;
-  padding: 10px 0;
-  border: none;
-  border-radius: 9px;
-  background: transparent;
-  color: var(--muted);
-  font-size: 15px;
-  font-weight: 600;
-  font-family: inherit;
-}
 
-.segmented button.active {
-  background: var(--bg);
-  color: var(--text);
-}
 
 .puzzle {
   min-height: 100dvh;

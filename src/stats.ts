@@ -10,8 +10,8 @@ export interface Stats {
   recent: string[]
 }
 
-const KEY = 'schachraetsel.stats.v1'
-const START_RATING = 1000
+const KEY = 'schachraetsel.stats.v2'
+const START_RATING = 100
 
 export function loadStats(): Stats {
   try {

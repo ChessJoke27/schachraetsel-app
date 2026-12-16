@@ -3,17 +3,10 @@ import { loadIndex, randomPuzzle, type Puzzle } from './puzzles'
 import { loadStats, recordResult, type Stats } from './stats'
 import PuzzleScreen from './PuzzleScreen'
 
-const DIFFICULTIES = [
-  { name: 'Leichter', offset: -250 },
-  { name: 'Normal', offset: 0 },
-  { name: 'Schwerer', offset: 250 },
-]
-
 export default function App() {
   const [stats, setStats] = useState<Stats>(loadStats)
   const [total, setTotal] = useState<number | null>(null)
   const [error, setError] = useState<string | null>(null)
-  const [difficulty, setDifficulty] = useState(1)
   const [puzzle, setPuzzle] = useState<Puzzle | null>(null)
   const [loading, setLoading] = useState(false)
 
@@ -25,11 +18,11 @@ export default function App() {
 
   const nextPuzzle = useCallback(() => {
     setLoading(true)
-    randomPuzzle(stats.rating + DIFFICULTIES[difficulty].offset, new Set(stats.recent))
+    randomPuzzle(stats.rating, new Set(stats.recent))
       .then(setPuzzle)
       .catch((e: Error) => setError(e.message))
       .finally(() => setLoading(false))
-  }, [stats, difficulty])
+  }, [stats])
 
   const onResult = useCallback(
     (won: boolean) => {
@@ -73,19 +66,12 @@ export default function App() {
         </div>
       </div>
 
-      <div className="segmented">
-        {DIFFICULTIES.map((d, i) => (
-          <button key={d.name} className={i === difficulty ? 'active' : ''} onClick={() => setDifficulty(i)}>
-            {d.name}
-          </button>
-        ))}
-      </div>
 
       <button className="primary" disabled={total === null || loading} onClick={nextPuzzle}>
         {loading ? 'Lade …' : 'Rätsel starten'}
       </button>
 
-      <p className="version">Version 0.3.1 · Rätsel von lichess.org (CC0)</p>
+      <p className="version">Version 0.4</p>
     </main>
   )
 }
