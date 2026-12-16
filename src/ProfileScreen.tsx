@@ -33,7 +33,10 @@ export default function ProfileScreen({ profile, stats, onEdit, onClose }: Props
         </button>
       </header>
 
-      <Avatar value={profile.avatar} big />
+      <div className="profile-head">
+        <Avatar value={profile.avatar} big />
+        <RankBadge rank={current} size={110} animated />
+      </div>
       <h1 className="profile-name">{profile.name}</h1>
       <p className="subtitle">
         {current.name} · Level {lv.level} · dabei seit {new Date(profile.createdAt).toLocaleDateString('de-DE')}
@@ -83,7 +86,7 @@ export default function ProfileScreen({ profile, stats, onEdit, onClose }: Props
                     ref={isCurrent ? currentRef : undefined}
                     className={`ladder-rank ${reached ? '' : 'locked'} ${isCurrent ? 'current' : ''}`}
                   >
-                    <RankBadge rank={r} size={44} />
+                    <RankBadge rank={r} size={50} />
                     <span>{r.min}</span>
                   </div>
                 )

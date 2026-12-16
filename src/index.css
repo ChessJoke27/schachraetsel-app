@@ -745,3 +745,9 @@ h1 {
   overflow: hidden;
   font-size: 30px;
 }
+
+.profile-head {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+}

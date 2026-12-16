@@ -173,7 +173,7 @@ export default function PuzzleScreen({ puzzle, onResult, onNext, onHome }: Props
           <div className="celebrate-card">
             {reward.rankUp ? (
               <>
-                <RankBadge rank={reward.rankUp} size={110} />
+                <RankBadge rank={reward.rankUp} size={160} animated />
                 <div className="celebrate-title">Neuer Rang!</div>
                 <div className="celebrate-text">Du bist jetzt {reward.rankUp.name}.</div>
               </>

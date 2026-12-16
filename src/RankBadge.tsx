@@ -4,11 +4,12 @@ import { pieceUrl, usePieceSet } from './settings'
 declare const __RANK_IMAGES__: string[]
 const IMAGES = new Set(__RANK_IMAGES__)
 
-/** Rang-Abzeichen: eigenes Bild aus public/ranks/ (falls vorhanden), sonst gezeichnet. */
-export default function RankBadge({ rank, size = 64 }: { rank: Rank; size?: number }) {
+/** Rang-Abzeichen: Bild aus public/ranks/ (animiert, falls gewünscht und vorhanden), sonst gezeichnet. */
+export default function RankBadge({ rank, size = 64, animated = false }: { rank: Rank; size?: number; animated?: boolean }) {
   const set = usePieceSet()
-  const file = `${rank.tier.id}-${rank.pieceId}.png`
-  if (IMAGES.has(file)) {
+  const base = `${rank.tier.id}-${rank.pieceId}`
+  const file = [animated && `${base}-anim.webp`, `${base}.webp`, `${base}.png`].find((f) => f && IMAGES.has(f))
+  if (file) {
     return (
       <img
         className="rank-image"

@@ -5,8 +5,10 @@ sobald sie unter `public/ranks/` liegen.
 
 ## Dateien
 
-- Format: PNG, 512 × 512 px, transparenter Hintergrund, Abzeichen mittig und randfüllend
-- Dateiname: `<stufe>-<figur>.png`, z. B. `wood-pawn.png`, `astral-king.png`
+- Vorlage: PNG (Standbild) und GIF (Animation), 512 × 512 px, transparenter Hintergrund
+- Dateiname: `<stufe>-<figur>.png` / `.gif`, z. B. `wood-pawn.png`, `astral-king.gif`
+- Für die App umwandeln: `python3 scripts/convert-ranks.py <ordner> public/ranks`
+  (erzeugt `<name>.webp` für Listen und `<name>-anim.webp` für große, animierte Abzeichen)
 - Stufen: `wood`, `stone`, `bronze`, `iron`, `silver`, `gold`, `diamond`, `astral`
 - Figuren: `pawn`, `knight`, `bishop`, `rook`, `queen`, `king`
 

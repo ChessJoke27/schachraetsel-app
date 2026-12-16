@@ -4,8 +4,8 @@ import { existsSync, readdirSync } from 'node:fs'
 
 const BUILD_ID = Date.now().toString(36)
 
-// Eigene Rang-Bilder in public/ranks/ (z. B. wood-pawn.png), siehe docs/rang-bilder.md
-const RANK_IMAGES = existsSync('public/ranks') ? readdirSync('public/ranks').filter((f) => f.endsWith('.png')) : []
+// Eigene Rang-Bilder in public/ranks/ (z. B. wood-pawn.webp, wood-pawn-anim.webp), siehe docs/rang-bilder.md
+const RANK_IMAGES = existsSync('public/ranks') ? readdirSync('public/ranks').filter((f) => /\.(png|webp)$/.test(f)) : []
 
 // Schreibt version.json, damit die App erkennt, dass es eine neue Version gibt (siehe src/update.ts).
 const versionFile = (): Plugin => ({

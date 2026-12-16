@@ -75,7 +75,7 @@ export default function App() {
       </button>
 
       <button className="rank-card" onClick={() => setView('profile')}>
-        <RankBadge rank={rp.rank} size={84} />
+        <RankBadge rank={rp.rank} size={96} animated />
         <div className="rank-info">
           <div className="rank-tier" style={{ color: rp.rank.tier.color }}>
             {rp.rank.tier.name}
@@ -132,7 +132,7 @@ export default function App() {
         Figuren wählen
       </button>
 
-      <p className="version">Version 0.8.1</p>
+      <p className="version">Version 0.9</p>
     </main>
   )
 }
