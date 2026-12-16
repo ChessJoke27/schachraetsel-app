@@ -5,13 +5,15 @@ import { usePieces } from './pieces'
 import type { Puzzle } from './puzzles'
 import { themeNames } from './themes'
 import AnalysisScreen from './AnalysisScreen'
+import RankBadge from './RankBadge'
+import type { Reward } from './stats'
 
 type Status = 'loading' | 'playing' | 'wrong' | 'solved' | 'failed'
 
 interface Props {
   puzzle: Puzzle
   /** wird genau einmal pro Rätsel aufgerufen: gelöst ohne Fehler oder nicht */
-  onResult: (won: boolean) => number
+  onResult: (won: boolean) => Reward | null
   onNext: () => void
   onHome: () => void
 }
@@ -31,7 +33,8 @@ export default function PuzzleScreen({ puzzle, onResult, onNext, onHome }: Props
   const [selected, setSelected] = useState<Square | null>(null)
   const [lastMove, setLastMove] = useState<[string, string] | null>(null)
   const [wrongSquare, setWrongSquare] = useState<string | null>(null)
-  const [delta, setDelta] = useState<number | null>(null)
+  const [reward, setReward] = useState<Reward | null>(null)
+  const [celebrate, setCelebrate] = useState(false)
   const [analysis, setAnalysis] = useState(false)
   const resultSent = useRef(false)
   const timers = useRef<number[]>([])
@@ -53,7 +56,9 @@ export default function PuzzleScreen({ puzzle, onResult, onNext, onHome }: Props
     (won: boolean) => {
       if (resultSent.current) return
       resultSent.current = true
-      setDelta(onResult(won))
+      const r = onResult(won)
+      setReward(r)
+      if (r && (r.levelUp || r.rankUp)) setCelebrate(true)
     },
     [onResult],
   )
@@ -163,6 +168,26 @@ export default function PuzzleScreen({ puzzle, onResult, onNext, onHome }: Props
 
   return (
     <div className="puzzle">
+      {celebrate && done && reward && (
+        <div className="celebrate" onClick={() => setCelebrate(false)}>
+          <div className="celebrate-card">
+            {reward.rankUp ? (
+              <>
+                <RankBadge rank={reward.rankUp} size={110} />
+                <div className="celebrate-title">Neuer Rang!</div>
+                <div className="celebrate-text">Du bist jetzt {reward.rankUp.name}.</div>
+              </>
+            ) : (
+              <>
+                <div className="level-circle">{reward.levelUp}</div>
+                <div className="celebrate-title">Level {reward.levelUp}!</div>
+                <div className="celebrate-text">Weiter so.</div>
+              </>
+            )}
+            <button className="primary">Weiter</button>
+          </div>
+        </div>
+      )}
       <header className="puzzle-top">
         <button className="link" onClick={onHome}>
           ‹ Zurück
@@ -199,10 +224,13 @@ export default function PuzzleScreen({ puzzle, onResult, onNext, onHome }: Props
         />
       </div>
 
-      {delta !== null && (
-        <div className={`delta ${delta >= 0 ? 'up' : 'down'}`}>
-          Dein Rating {delta >= 0 ? '+' : ''}
-          {delta}
+      {done && reward && (
+        <div className="reward">
+          <span className={reward.delta >= 0 ? 'up' : 'down'}>
+            Rating {reward.delta >= 0 ? '+' : ''}
+            {reward.delta}
+          </span>
+          <span className="xp">+{reward.xp} XP</span>
         </div>
       )}
 

@@ -1,4 +1,5 @@
 // Eigenes Rating und Fortschritt, gespeichert auf dem Gerät (localStorage).
+import { levelFor, rankFor, xpFor, type Rank } from './progression'
 
 export interface Stats {
   rating: number
@@ -8,6 +9,16 @@ export interface Stats {
   bestStreak: number
   /** zuletzt gespielte Rätsel, um Wiederholungen zu vermeiden */
   recent: string[]
+  xp: number
+  /** höchster je erreichter Rang (für die Aufstiegs-Feier) */
+  bestRank: number
+}
+
+export interface Reward {
+  delta: number
+  xp: number
+  levelUp: number | null
+  rankUp: Rank | null
 }
 
 const KEY = 'schachraetsel.stats.v2'
@@ -24,7 +35,7 @@ export function loadStats(): Stats {
 }
 
 function defaultStats(): Stats {
-  return { rating: START_RATING, solved: 0, failed: 0, streak: 0, bestStreak: 0, recent: [] }
+  return { rating: START_RATING, solved: 0, failed: 0, streak: 0, bestStreak: 0, recent: [], xp: 0, bestRank: 0 }
 }
 
 export function saveStats(s: Stats) {
@@ -39,17 +50,32 @@ export function ratingChange(player: number, puzzle: number, games: number, won:
   return Math.round(k * ((won ? 1 : 0) - expected))
 }
 
-export function recordResult(s: Stats, puzzleId: string, puzzleRating: number, won: boolean): { stats: Stats; delta: number } {
+export function recordResult(s: Stats, puzzleId: string, puzzleRating: number, won: boolean): { stats: Stats; reward: Reward } {
   const delta = ratingChange(s.rating, puzzleRating, s.solved + s.failed, won)
   const streak = won ? s.streak + 1 : 0
+  const rating = Math.max(100, s.rating + delta)
+  const xpGain = xpFor(won, puzzleRating, streak)
+  const oldLevel = levelFor(s.xp).level
+  const newLevel = levelFor(s.xp + xpGain).level
+  const rank = rankFor(rating)
   const stats: Stats = {
-    rating: Math.max(100, s.rating + delta),
+    rating,
     solved: s.solved + (won ? 1 : 0),
     failed: s.failed + (won ? 0 : 1),
     streak,
     bestStreak: Math.max(s.bestStreak, streak),
     recent: [puzzleId, ...s.recent].slice(0, 500),
+    xp: s.xp + xpGain,
+    bestRank: Math.max(s.bestRank, rank.index),
   }
   saveStats(stats)
-  return { stats, delta }
+  return {
+    stats,
+    reward: {
+      delta,
+      xp: xpGain,
+      levelUp: newLevel > oldLevel ? newLevel : null,
+      rankUp: rank.index > s.bestRank ? rank : null,
+    },
+  }
 }

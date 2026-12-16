@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from 'react'
 import { loadIndex, randomPuzzle, type Puzzle } from './puzzles'
 import { loadStats, recordResult, type Stats } from './stats'
+import { levelFor, rankProgress } from './progression'
+import RankBadge from './RankBadge'
 import PuzzleScreen from './PuzzleScreen'
 import SettingsScreen from './SettingsScreen'
 
@@ -28,10 +30,10 @@ export default function App() {
 
   const onResult = useCallback(
     (won: boolean) => {
-      if (!puzzle) return 0
-      const { stats: next, delta } = recordResult(stats, puzzle.id, puzzle.rating, won)
+      if (!puzzle) return null
+      const { stats: next, reward } = recordResult(stats, puzzle.id, puzzle.rating, won)
       setStats(next)
-      return delta
+      return reward
     },
     [puzzle, stats],
   )
@@ -43,10 +45,34 @@ export default function App() {
   if (settings) return <SettingsScreen onClose={() => setSettings(false)} />
 
   const played = stats.solved + stats.failed
+  const rp = rankProgress(stats.rating)
+  const lv = levelFor(stats.xp)
   return (
     <main className="home">
-      <img className="logo" src={`${import.meta.env.BASE_URL}icon-192.png`} alt="" />
-      <h1>Schachrätsel</h1>
+      <div className="rank-card">
+        <RankBadge rank={rp.rank} size={84} />
+        <div className="rank-info">
+          <div className="rank-name">{rp.rank.name}</div>
+          <div className="rank-rating">Rating {stats.rating}</div>
+          <div className="bar">
+            <div className="bar-fill gold" style={{ width: `${rp.progress * 100}%` }} />
+          </div>
+          <div className="bar-label">{rp.next ? `noch ${rp.missing} bis ${rp.next.name}` : 'Höchster Rang erreicht'}</div>
+        </div>
+      </div>
+
+      <div className="level-card">
+        <div className="level-circle small">{lv.level}</div>
+        <div className="rank-info">
+          <div className="bar">
+            <div className="bar-fill blue" style={{ width: `${(lv.current / lv.needed) * 100}%` }} />
+          </div>
+          <div className="bar-label">
+            Level {lv.level} · {lv.current} / {lv.needed} XP
+          </div>
+        </div>
+      </div>
+
       <p className="subtitle">
         {error
           ? error
@@ -57,12 +83,12 @@ export default function App() {
 
       <div className="stats">
         <div>
-          <strong>{stats.rating}</strong>
-          <span>Rating</span>
+          <strong>{stats.solved}</strong>
+          <span>gelöst</span>
         </div>
         <div>
           <strong>{played ? Math.round((stats.solved / played) * 100) : 0}%</strong>
-          <span>gelöst ({played})</span>
+          <span>Quote</span>
         </div>
         <div>
           <strong>{stats.streak}</strong>
@@ -78,7 +104,7 @@ export default function App() {
         Figuren wählen
       </button>
 
-      <p className="version">Version 0.6</p>
+      <p className="version">Version 0.7</p>
     </main>
   )
 }
