@@ -11,7 +11,7 @@ export interface Stats {
   recent: string[]
   xp: number
   /** höchster je erreichter Rang (für die Aufstiegs-Feier) */
-  bestRank: number
+  peakRank: number
 }
 
 export interface Reward {
@@ -27,7 +27,11 @@ const START_RATING = 100
 export function loadStats(): Stats {
   try {
     const raw = localStorage.getItem(KEY)
-    if (raw) return { ...defaultStats(), ...JSON.parse(raw) }
+    if (raw) {
+      const s = { ...defaultStats(), ...JSON.parse(raw) } as Stats
+      if (JSON.parse(raw).peakRank === undefined) s.peakRank = rankFor(s.rating).index
+      return s
+    }
   } catch {
     /* kaputte Daten ignorieren */
   }
@@ -35,7 +39,7 @@ export function loadStats(): Stats {
 }
 
 function defaultStats(): Stats {
-  return { rating: START_RATING, solved: 0, failed: 0, streak: 0, bestStreak: 0, recent: [], xp: 0, bestRank: 0 }
+  return { rating: START_RATING, solved: 0, failed: 0, streak: 0, bestStreak: 0, recent: [], xp: 0, peakRank: 0 }
 }
 
 export function saveStats(s: Stats) {
@@ -66,7 +70,7 @@ export function recordResult(s: Stats, puzzleId: string, puzzleRating: number, w
     bestStreak: Math.max(s.bestStreak, streak),
     recent: [puzzleId, ...s.recent].slice(0, 500),
     xp: s.xp + xpGain,
-    bestRank: Math.max(s.bestRank, rank.index),
+    peakRank: Math.max(s.peakRank, rank.index),
   }
   saveStats(stats)
   return {
@@ -75,7 +79,7 @@ export function recordResult(s: Stats, puzzleId: string, puzzleRating: number, w
       delta,
       xp: xpGain,
       levelUp: newLevel > oldLevel ? newLevel : null,
-      rankUp: rank.index > s.bestRank ? rank : null,
+      rankUp: rank.index > s.peakRank ? rank : null,
     },
   }
 }

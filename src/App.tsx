@@ -3,6 +3,9 @@ import { loadIndex, randomPuzzle, type Puzzle } from './puzzles'
 import { loadStats, recordResult, type Stats } from './stats'
 import { levelFor, rankProgress } from './progression'
 import RankBadge from './RankBadge'
+import { loadProfile, saveProfile, type Profile } from './profile'
+import ProfileEditor from './ProfileEditor'
+import ProfileScreen from './ProfileScreen'
 import PuzzleScreen from './PuzzleScreen'
 import SettingsScreen from './SettingsScreen'
 
@@ -13,6 +16,8 @@ export default function App() {
   const [puzzle, setPuzzle] = useState<Puzzle | null>(null)
   const [loading, setLoading] = useState(false)
   const [settings, setSettings] = useState(false)
+  const [profile, setProfile] = useState<Profile | null>(loadProfile)
+  const [view, setView] = useState<'home' | 'profile' | 'editProfile'>('home')
 
   useEffect(() => {
     loadIndex()
@@ -44,22 +49,44 @@ export default function App() {
 
   if (settings) return <SettingsScreen onClose={() => setSettings(false)} />
 
+  const storeProfile = (p: Profile) => {
+    saveProfile(p)
+    setProfile(p)
+    setView(view === 'editProfile' ? 'profile' : 'home')
+  }
+  if (!profile) return <ProfileEditor initial={null} onSave={storeProfile} />
+  if (view === 'editProfile')
+    return <ProfileEditor initial={profile} onSave={storeProfile} onCancel={() => setView('profile')} />
+  if (view === 'profile')
+    return <ProfileScreen profile={profile} stats={stats} onEdit={() => setView('editProfile')} onClose={() => setView('home')} />
+
   const played = stats.solved + stats.failed
   const rp = rankProgress(stats.rating)
   const lv = levelFor(stats.xp)
   return (
     <main className="home">
-      <div className="rank-card">
+      <button className="home-header" onClick={() => setView('profile')}>
+        <div className="avatar">{profile.avatar}</div>
+        <div className="who">
+          <strong>{profile.name}</strong>
+          <span>Profil und Rangleiter ›</span>
+        </div>
+      </button>
+
+      <button className="rank-card" onClick={() => setView('profile')}>
         <RankBadge rank={rp.rank} size={84} />
         <div className="rank-info">
-          <div className="rank-name">{rp.rank.name}</div>
+          <div className="rank-tier" style={{ color: rp.rank.tier.color }}>
+            {rp.rank.tier.name}
+          </div>
+          <div className="rank-name">{rp.rank.pieceName}</div>
           <div className="rank-rating">Rating {stats.rating}</div>
           <div className="bar">
             <div className="bar-fill gold" style={{ width: `${rp.progress * 100}%` }} />
           </div>
           <div className="bar-label">{rp.next ? `noch ${rp.missing} bis ${rp.next.name}` : 'Höchster Rang erreicht'}</div>
         </div>
-      </div>
+      </button>
 
       <div className="level-card">
         <div className="level-circle small">{lv.level}</div>
@@ -104,7 +131,7 @@ export default function App() {
         Figuren wählen
       </button>
 
-      <p className="version">Version 0.7</p>
+      <p className="version">Version 0.8</p>
     </main>
   )
 }
