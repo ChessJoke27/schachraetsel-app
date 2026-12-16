@@ -258,14 +258,14 @@ export default function PuzzleScreen({ puzzle, onResult, onNext, onHome }: Props
 
       <div className="actions">
         {done ? (
-          <>
+          <div className="done-actions">
             <button className="secondary" onClick={() => setAnalysis(true)}>
               Analyse
             </button>
             <button className="primary" onClick={onNext}>
               Nächstes Rätsel
             </button>
-          </>
+          </div>
         ) : (
           <div className="puzzle-tools">
             <button className="tool" onClick={takeHint} disabled={status === 'loading' || !!hintSquare || hintsAvailable < 1}>

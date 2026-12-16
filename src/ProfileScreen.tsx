@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useRef } from 'react'
 import RankBadge from './RankBadge'
 import Avatar from './Avatar'
 import { RANKS, TIERS, levelFor, rankFor } from './progression'
@@ -18,9 +18,6 @@ export default function ProfileScreen({ profile, stats, onEdit, onClose }: Props
   const played = stats.solved + stats.failed
   const currentRef = useRef<HTMLDivElement>(null)
 
-  useEffect(() => {
-    currentRef.current?.scrollIntoView({ block: 'center' })
-  }, [])
 
   return (
     <div className="puzzle">
@@ -35,7 +32,7 @@ export default function ProfileScreen({ profile, stats, onEdit, onClose }: Props
 
       <div className="profile-head">
         <Avatar value={profile.avatar} big />
-        <RankBadge rank={current} size={110} animated />
+        <RankBadge rank={current} size={72} animated />
       </div>
       <h1 className="profile-name">{profile.name}</h1>
       <p className="subtitle">
@@ -86,8 +83,7 @@ export default function ProfileScreen({ profile, stats, onEdit, onClose }: Props
                     ref={isCurrent ? currentRef : undefined}
                     className={`ladder-rank ${reached ? '' : 'locked'} ${isCurrent ? 'current' : ''}`}
                   >
-                    <RankBadge rank={r} size={50} />
-                    <span>{r.min}</span>
+                    <RankBadge rank={r} size={30} />
                   </div>
                 )
               })}

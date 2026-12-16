@@ -648,3 +648,264 @@ img.pixel-icon {
   font-size: 15px;
   text-shadow: 2px 2px 0 #000;
 }
+
+/* ===================== Alles auf einen Bildschirm ===================== */
+/* Abstände und Größen schrumpfen mit der Bildschirmhöhe (vh), damit nichts scrollen muss. */
+
+.home {
+  gap: clamp(6px, 1.4vh, 12px) !important;
+  padding: clamp(10px, 2vh, 24px) 16px !important;
+}
+
+.puzzle {
+  gap: clamp(6px, 1.2vh, 12px) !important;
+  padding: clamp(6px, 1.2vh, 12px) 0 clamp(8px, 1.5vh, 24px) !important;
+}
+
+.home .stats div {
+  padding: clamp(6px, 1vh, 12px) 4px !important;
+}
+
+.home .primary,
+.home .secondary {
+  padding: clamp(10px, 1.6vh, 15px) !important;
+}
+
+/* Profil erstellen: Avatare in 8 Spalten */
+.avatar-grid {
+  grid-template-columns: repeat(8, minmax(0, 1fr)) !important;
+  width: calc(100% - 32px) !important;
+  gap: 6px !important;
+}
+
+.avatar-choice {
+  font-size: 22px !important;
+}
+
+.profile-editor .avatar.big {
+  width: 72px;
+  height: 72px;
+  font-size: 42px;
+}
+
+/* Profil: kompakte Statistik und Rangleiter */
+.profile-head .avatar.big {
+  width: 72px;
+  height: 72px;
+  font-size: 42px;
+}
+
+.profile-name {
+  font-size: 18px !important;
+  margin: 0 !important;
+}
+
+.puzzle .stats {
+  width: calc(100% - 32px);
+}
+
+.puzzle .stats div {
+  padding: 6px 2px !important;
+}
+
+.puzzle .stats strong {
+  font-size: 11px !important;
+}
+
+.puzzle .stats span {
+  font-size: 12px;
+}
+
+.section-title {
+  font-size: 15px !important;
+  margin: 0 !important;
+}
+
+.ladder {
+  gap: 4px !important;
+}
+
+.ladder-tier {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ladder-tier-name {
+  width: 64px;
+  margin: 0 !important;
+  font-size: 11px !important;
+  text-shadow: 2px 2px 0 #000;
+}
+
+.ladder-row {
+  flex: 1;
+  gap: 2px !important;
+}
+
+.ladder-rank {
+  padding: 3px 0 !important;
+}
+
+/* Shop: kompakte Karten */
+.shop-sign {
+  padding: 4px 14px !important;
+}
+
+.shop-title {
+  font-size: 18px !important;
+}
+
+.tabs {
+  row-gap: 8px !important;
+}
+
+.tabs button {
+  padding: 6px 11px !important;
+  font-size: 14px !important;
+}
+
+.slot-grid {
+  gap: 10px !important;
+}
+
+.slot {
+  padding: 8px !important;
+  gap: 3px !important;
+}
+
+.slot strong {
+  font-size: 15px !important;
+}
+
+.slot-text {
+  min-height: 0 !important;
+  font-size: 13px;
+}
+
+.slot-pedestal {
+  width: 60px !important;
+  height: 56px !important;
+}
+
+.slot .buy,
+.slot .use {
+  padding: 7px 10px !important;
+}
+
+/* Fähigkeiten: drei Karten nebeneinander */
+.skills-grid {
+  grid-template-columns: repeat(3, 1fr) !important;
+}
+
+/* Bretter und Figuren: mehr Spalten, kleinere Vorschau */
+.cosmetic-grid {
+  grid-template-columns: repeat(3, 1fr) !important;
+  gap: 8px !important;
+}
+
+.cosmetic-grid.boards {
+  grid-template-columns: repeat(4, 1fr) !important;
+}
+
+.cosmetic {
+  padding: 6px !important;
+  gap: 4px !important;
+  font-size: 13px;
+  text-align: center;
+}
+
+.cosmetic .buy,
+.cosmetic .use {
+  padding: 5px 4px !important;
+  font-size: 13px !important;
+}
+
+.cosmetic .piece-preview {
+  grid-template-columns: repeat(3, 1fr);
+}
+
+.cosmetic-grid.boards .board-preview {
+  width: 70%;
+}
+
+.shop-hint {
+  text-shadow: 2px 2px 0 #000;
+}
+
+/* Rätsel nach dem Lösen: Belohnung und Themen in einer Zeile */
+.themes-list {
+  font-size: 13px;
+}
+
+/* sehr kleine Bildschirme (z. B. iPhone SE) */
+@media (max-height: 700px) {
+  .version {
+    display: none;
+  }
+
+  .home .rank-badge,
+  .home .rank-image {
+    width: 72px !important;
+    height: 72px !important;
+  }
+
+  .avatar.big {
+    width: 56px !important;
+    height: 56px !important;
+    font-size: 32px !important;
+  }
+
+  .slot-text {
+    display: none;
+  }
+}
+
+/* Brett nie höher als der verfügbare Platz */
+.board {
+  width: min(100vw, 560px, calc(100dvh - 270px)) !important;
+}
+
+.analysis-board {
+  width: min(100vw, 560px, calc(100dvh - 300px)) !important;
+}
+
+@media (max-height: 700px) {
+  .profile-head .avatar.big,
+  .profile-head .rank-image {
+    width: 52px !important;
+    height: 52px !important;
+  }
+
+  .ladder-rank {
+    padding: 1px 0 !important;
+  }
+
+  .puzzle .stats div {
+    padding: 4px 2px !important;
+  }
+}
+
+.done-actions {
+  display: flex;
+  gap: 12px;
+  width: min(360px, 100%);
+}
+
+.done-actions .secondary {
+  flex: 1;
+  margin: 0;
+}
+
+.done-actions .primary {
+  flex: 2;
+  margin: 0;
+}
+
+.avatar-choice {
+  min-width: 0;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}

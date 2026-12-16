@@ -22,16 +22,16 @@ export interface Inventory {
 // ---------- Katalog ----------
 
 export const ITEMS: { id: ItemId; icon: string; name: string; text: string; price: number }[] = [
-  { id: 'hint', icon: '💡', name: 'Hinweis', text: 'Zeigt dir, welche Figur ziehen muss.', price: 25 },
-  { id: 'secondChance', icon: '🛡️', name: 'Zweite Chance', text: 'Der erste Fehler im Rätsel zählt nicht. Wird automatisch eingesetzt.', price: 60 },
-  { id: 'streakShield', icon: '🔥', name: 'Serien-Schutz', text: 'Deine Serie bleibt bei einem Fehler erhalten. Wird automatisch eingesetzt.', price: 80 },
-  { id: 'xpBoost', icon: '⚗️', name: 'XP-Trank', text: 'Doppelte XP für die nächsten 10 Rätsel.', price: 120 },
+  { id: 'hint', icon: '💡', name: 'Hinweis', text: 'Zeigt, welche Figur ziehen muss.', price: 25 },
+  { id: 'secondChance', icon: '🛡️', name: 'Zweite Chance', text: 'Erster Fehler zählt nicht (automatisch).', price: 60 },
+  { id: 'streakShield', icon: '🔥', name: 'Serien-Schutz', text: 'Serie bleibt bei Fehler (automatisch).', price: 80 },
+  { id: 'xpBoost', icon: '⚗️', name: 'XP-Trank', text: '10 Rätsel doppelte XP.', price: 120 },
 ]
 
 export const SKILLS: { id: SkillId; icon: string; name: string; text: (lvl: number) => string; max: number; base: number }[] = [
-  { id: 'coinMagnet', icon: '🧲', name: 'Münzmagnet', text: (l) => `+${l * 10}% Münzen pro Rätsel`, max: 5, base: 150 },
-  { id: 'fastLearner', icon: '📚', name: 'Schneller Lerner', text: (l) => `+${l * 10}% XP pro Rätsel`, max: 5, base: 150 },
-  { id: 'tacticEye', icon: '👁️', name: 'Taktikblick', text: (l) => `${l} Gratis-Hinweis${l === 1 ? '' : 'e'} pro Tag`, max: 3, base: 200 },
+  { id: 'coinMagnet', icon: '🧲', name: 'Münzmagnet', text: (l) => `+${l * 10}% Münzen`, max: 5, base: 150 },
+  { id: 'fastLearner', icon: '📚', name: 'Schneller Lerner', text: (l) => `+${l * 10}% XP`, max: 5, base: 150 },
+  { id: 'tacticEye', icon: '👁️', name: 'Taktikblick', text: (l) => `${l} Gratis-Hinweis${l === 1 ? '' : 'e'}/Tag`, max: 3, base: 200 },
 ]
 
 export const skillPrice = (base: number, level: number) => base * (level + 1)

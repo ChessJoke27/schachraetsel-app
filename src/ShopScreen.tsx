@@ -56,7 +56,7 @@ export default function ShopScreen({ onClose }: { onClose: () => void }) {
         </span>
       </header>
       <div className="shop-sign">
-        <PixelIcon name="shop" size={56} />
+        <PixelIcon name="shop" size={40} />
         <h1 className="shop-title">Shop</h1>
       </div>
 
@@ -75,12 +75,12 @@ export default function ShopScreen({ onClose }: { onClose: () => void }) {
               <div key={it.id} className="slot">
                 <span className="slot-count">×{inv.items[it.id]}</span>
                 <div className="slot-pedestal">
-                  <PixelIcon name={it.id} size={56} className="float" />
+                  <PixelIcon name={it.id} size={44} className="float" />
                 </div>
                 <strong>{it.name}</strong>
                 <span className="slot-text">{it.text}</span>
                 {it.id === 'hint' && freeHintsLeft(inv) > 0 && <span className="free">+{freeHintsLeft(inv)} gratis heute</span>}
-                {it.id === 'xpBoost' && inv.xpBoostLeft > 0 && <span className="free">Aktiv: noch {inv.xpBoostLeft} Rätsel</span>}
+                {it.id === 'xpBoost' && inv.xpBoostLeft > 0 && <span className="free">Aktiv: {inv.xpBoostLeft} Rätsel</span>}
                 {priceButton(it.price, () => pay(buyItem(it.id)))}
                 {it.id === 'xpBoost' && inv.items.xpBoost > 0 && (
                   <button className="use" onClick={() => drinkXpBoost()}>
@@ -93,7 +93,7 @@ export default function ShopScreen({ onClose }: { onClose: () => void }) {
         )}
 
         {tab === 'Fähigkeiten' && (
-          <div className="slot-grid">
+          <div className="slot-grid skills-grid">
             {SKILLS.map((sk) => {
               const lvl = inv.skills[sk.id]
               const maxed = lvl >= sk.max
@@ -103,11 +103,10 @@ export default function ShopScreen({ onClose }: { onClose: () => void }) {
                     Stufe {lvl}/{sk.max}
                   </span>
                   <div className="slot-pedestal">
-                    <PixelIcon name={sk.id} size={56} className="float" />
+                    <PixelIcon name={sk.id} size={44} className="float" />
                   </div>
                   <strong>{sk.name}</strong>
-                  <span className="slot-text">{lvl > 0 ? sk.text(lvl) : 'Noch nicht gelernt'}</span>
-                  {!maxed && <span className="free">Nächste: {sk.text(lvl + 1)}</span>}
+                  <span className="slot-text">{maxed ? sk.text(lvl) : `Nächste: ${sk.text(lvl + 1)}`}</span>
                   <div className="pips">
                     {Array.from({ length: sk.max }, (_, i) => (
                       <i key={i} className={i < lvl ? 'on' : ''} />
@@ -121,7 +120,7 @@ export default function ShopScreen({ onClose }: { onClose: () => void }) {
         )}
 
         {tab === 'Bretter' && (
-          <div className="cosmetic-grid">
+          <div className="cosmetic-grid boards">
             {BOARDS.map((b) => {
               const key = `board:${b.id}`
               const owned = inv.owned.includes(key)
@@ -161,7 +160,7 @@ export default function ShopScreen({ onClose }: { onClose: () => void }) {
               return (
                 <div key={p.id} className={`cosmetic ${active ? 'active' : ''}`}>
                   <div className="piece-preview">
-                    {['wK', 'wQ', 'wN', 'bK', 'bQ', 'bN'].map((c) => (
+                    {['wK', 'wN', 'bQ'].map((c) => (
                       <img key={c} src={pieceUrl(p.id, c)} alt="" />
                     ))}
                   </div>
@@ -185,7 +184,7 @@ export default function ShopScreen({ onClose }: { onClose: () => void }) {
 
         {tab === 'Effekte' && (
           <>
-            <p className="muted shop-hint">Spielt ab, wenn du ein Rätsel richtig löst. Tippe auf das Bild für eine Vorschau.</p>
+            <p className="muted shop-hint">Bei jedem gelösten Rätsel. Bild antippen = Vorschau.</p>
             <div className="slot-grid">
               {EFFECTS.map((e) => {
                 const key = `effect:${e.id}`
@@ -197,7 +196,7 @@ export default function ShopScreen({ onClose }: { onClose: () => void }) {
                       className="slot-pedestal"
                       onClick={() => e.id !== 'none' && setPreview({ kind: e.id as EffectKind, n: (preview?.n ?? 0) + 1 })}
                     >
-                      <PixelIcon name={e.id} size={56} className="float" />
+                      <PixelIcon name={e.id} size={44} className="float" />
                     </button>
                     <strong>{e.name}</strong>
                     {owned ? (
