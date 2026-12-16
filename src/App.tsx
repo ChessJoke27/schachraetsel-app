@@ -85,7 +85,7 @@ export default function App() {
         {loading ? 'Lade …' : 'Rätsel starten'}
       </button>
 
-      <p className="version">Version 0.3 · Rätsel von lichess.org (CC0)</p>
+      <p className="version">Version 0.3.1 · Rätsel von lichess.org (CC0)</p>
     </main>
   )
 }
