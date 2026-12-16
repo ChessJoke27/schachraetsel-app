@@ -10,6 +10,7 @@ import ProfileEditor from './ProfileEditor'
 import ProfileScreen from './ProfileScreen'
 import PuzzleScreen from './PuzzleScreen'
 import ShopScreen from './ShopScreen'
+import SettingsScreen from './SettingsScreen'
 import LeaderboardScreen from './LeaderboardScreen'
 import { onlineEnabled, recordDay, syncPlayer } from './online'
 import { setBackgroundTier } from './bgTier'
@@ -25,7 +26,7 @@ export default function App() {
   const [settings, setSettings] = useState(false)
   const [profile, setProfile] = useState<Profile | null>(loadProfile)
   const inv = useInventory()
-  const [view, setView] = useState<'home' | 'profile' | 'editProfile' | 'leaderboard'>('home')
+  const [view, setView] = useState<'home' | 'profile' | 'editProfile' | 'leaderboard' | 'settings'>('home')
 
   useEffect(() => {
     setBackgroundTier(rankFor(stats.rating).tier.id)
@@ -79,6 +80,7 @@ export default function App() {
   if (!profile) return <ProfileEditor initial={null} onSave={storeProfile} />
   if (view === 'editProfile')
     return <ProfileEditor initial={profile} onSave={storeProfile} onCancel={() => setView('profile')} />
+  if (view === 'settings') return <SettingsScreen onClose={() => setView('home')} />
   if (view === 'leaderboard') return <LeaderboardScreen onClose={() => setView('home')} />
   if (view === 'profile')
     return <ProfileScreen profile={profile} stats={stats} onEdit={() => setView('editProfile')} onClose={() => setView('home')} />
@@ -156,11 +158,16 @@ export default function App() {
       <button className="secondary" onClick={() => setView('leaderboard')}>
         🏆 Bestenliste und Freunde
       </button>
-      <button className="secondary settings-button" onClick={() => setSettings(true)}>
-        <PixelIcon name="shop" size={22} /> Shop
-      </button>
+      <div className="home-row">
+        <button className="secondary" onClick={() => setSettings(true)}>
+          <PixelIcon name="shop" size={22} /> Shop
+        </button>
+        <button className="secondary" onClick={() => setView('settings')}>
+          ⚙️ Optionen
+        </button>
+      </div>
 
-      <p className="version">Version 1.6</p>
+      <p className="version">Version 1.7</p>
     </main>
   )
 }

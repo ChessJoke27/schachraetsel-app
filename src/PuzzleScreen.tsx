@@ -10,6 +10,7 @@ import Celebration, { type CelebrationEvent } from './Celebration'
 import Effects, { type EffectKind } from './Effects'
 import { BOARDS, consume, freeHintsLeft, spendHint, useInventory } from './inventory'
 import type { Reward } from './stats'
+import { speedTimings, usePrefs } from './prefs'
 
 type Status = 'loading' | 'playing' | 'wrong' | 'solved' | 'failed'
 
@@ -20,8 +21,6 @@ interface Props {
   onNext: () => void
   onHome: () => void
 }
-
-const OPPONENT_DELAY = 450
 
 function uci(m: { from: string; to: string; promotion?: string }) {
   return m.from + m.to + (m.promotion ?? '')
@@ -48,6 +47,10 @@ export default function PuzzleScreen({ puzzle, onResult, onNext, onHome }: Props
   const [analysis, setAnalysis] = useState(false)
   const resultSent = useRef(false)
   const timers = useRef<number[]>([])
+  const prefs = usePrefs()
+  const timing = speedTimings(prefs.moveSpeed)
+  const [offerStep, setOfferStep] = useState(-1)
+  const [offerDeclined, setOfferDeclined] = useState(false)
 
   // Spieler spielt die Farbe, die NACH dem ersten (gegnerischen) Zug am Zug ist.
   const playerColor = useMemo(() => (new Chess(puzzle.fen).turn() === 'w' ? 'black' : 'white'), [puzzle.fen])
@@ -138,15 +141,32 @@ export default function PuzzleScreen({ puzzle, onResult, onNext, onHome }: Props
     setStatus('playing')
     setStep(step + 2)
     // Antwort des Gegners
-    later(() => applyMove(puzzle.moves[step + 1]), OPPONENT_DELAY)
+    later(() => applyMove(puzzle.moves[step + 1]), timing.delay)
     return true
   }
 
   const hintsAvailable = freeHintsLeft(inv) + inv.items.hint
   const takeHint = () => {
+    setOfferStep(-1)
     if (hintSquare || !spendHint()) return
     setHintSquare(puzzle.moves[step].slice(0, 2))
   }
+
+  // Nach einer Weile Nachdenken einen Hinweis anbieten (in den Einstellungen abschaltbar)
+  const canOffer = prefs.hintOffer && !offerDeclined && !hintSquare && hintsAvailable > 0 && (status === 'playing' || status === 'wrong')
+  useEffect(() => {
+    if (!canOffer) return
+    const t = window.setTimeout(() => setOfferStep(step), prefs.hintDelay * 1000)
+    return () => window.clearTimeout(t)
+  }, [canOffer, step, prefs.hintDelay])
+
+  // Automatisch weiter nach gelöstem Rätsel (erst wenn keine Feier mehr läuft)
+  const solvedNow = status === 'solved' && !celebrate
+  useEffect(() => {
+    if (!prefs.autoNext || !solvedNow) return
+    const t = window.setTimeout(onNext, 2200)
+    return () => window.clearTimeout(t)
+  }, [prefs.autoNext, solvedNow, onNext])
 
   const showSolution = () => {
     report(false)
@@ -181,7 +201,7 @@ export default function PuzzleScreen({ puzzle, onResult, onNext, onHome }: Props
   }
   if (selected) {
     squareStyles[selected] = { background: 'rgba(80, 160, 255, 0.55)' }
-    for (const m of new Chess(fen).moves({ square: selected, verbose: true })) {
+    for (const m of prefs.showMoves ? new Chess(fen).moves({ square: selected, verbose: true }) : []) {
       squareStyles[m.to] = {
         ...squareStyles[m.to],
         backgroundImage: 'radial-gradient(circle, rgba(30,42,58,0.45) 22%, transparent 24%)',
@@ -200,6 +220,18 @@ export default function PuzzleScreen({ puzzle, onResult, onNext, onHome }: Props
 
   return (
     <div className="puzzle">
+      {offerStep === step && canOffer && (
+        <div className="hint-offer">
+          <PixelIcon name="hint" size={24} />
+          <span>Kniffelig? Nimm einen Hinweis ({hintsAvailable}).</span>
+          <button className="primary" onClick={takeHint}>
+            Ja
+          </button>
+          <button className="secondary" onClick={() => setOfferDeclined(true)}>
+            Nein
+          </button>
+        </div>
+      )}
       {celebrate && <Celebration events={celebrate} onDone={() => setCelebrate(null)} />}
       {inv.effect !== 'none' && <Effects kinds={[inv.effect as EffectKind]} play={effectPlay} />}
       <header className="puzzle-top">
@@ -225,7 +257,8 @@ export default function PuzzleScreen({ puzzle, onResult, onNext, onHome }: Props
             pieces,
             boardOrientation: playerColor,
             squareStyles,
-            animationDurationInMs: 200,
+            animationDurationInMs: timing.anim,
+            showNotation: prefs.showCoords,
             allowDrawingArrows: true,
             darkSquareStyle: { backgroundColor: board.dark },
             lightSquareStyle: { backgroundColor: board.light },

@@ -1,6 +1,7 @@
 // Lebender Pixel-Art-Hintergrund. Das Motiv wechselt mit der Material-Stufe des Rangs.
 // Gezeichnet in sehr kleiner Auflösung und hochskaliert, damit echte Pixel entstehen.
 import { useEffect, useRef } from 'react'
+import { usePrefs } from './prefs'
 import { useTier } from './bgTier'
 
 declare const __BG_IMAGES__: string[]
@@ -308,7 +309,9 @@ const FPS = 15
 export default function Background() {
   const tier = useTier()
   const ref = useRef<HTMLCanvasElement>(null)
-  const image = [`${tier}.gif`, `${tier}.webp`].find((f) => BG_IMAGES.has(f))
+  const live = usePrefs().liveBackground
+  // Ohne Bewegung: animiertes GIF weglassen und die Code-Szene als Standbild zeigen
+  const image = live ? [`${tier}.gif`, `${tier}.webp`].find((f) => BG_IMAGES.has(f)) : undefined
 
   useEffect(() => {
     if (image) return
@@ -356,12 +359,14 @@ export default function Background() {
       }
     }
     tick()
-    const id = window.setInterval(tick, 1000 / FPS)
+    const id = live ? window.setInterval(tick, 1000 / FPS) : 0
+    if (!live) window.addEventListener('resize', tick)
     return () => {
       window.clearInterval(id)
+      window.removeEventListener('resize', tick)
       window.removeEventListener('resize', resize)
     }
-  }, [tier, image])
+  }, [tier, image, live])
 
   if (image) return <img className="bg-layer bg-image" src={`${import.meta.env.BASE_URL}backgrounds/${image}`} alt="" />
   return <canvas ref={ref} className="bg-layer" />
