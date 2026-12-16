@@ -146,7 +146,7 @@ export default function App() {
         <PixelIcon name="shop" size={22} /> Shop
       </button>
 
-      <p className="version">Version 1.1</p>
+      <p className="version">Version 1.2</p>
     </main>
   )
 }

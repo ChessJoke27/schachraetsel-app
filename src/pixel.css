@@ -398,3 +398,8 @@ body {
 .pips i {
   border-radius: 0 !important;
 }
+
+/* generierte Icons (128px) werden verkleinert: weich skalieren statt ungleichmäßiger Pixel */
+img.pixel-icon {
+  image-rendering: auto;
+}
