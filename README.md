@@ -20,7 +20,7 @@ Jeder Push auf `main` wird automatisch über GitHub Actions auf GitHub Pages ver
 
 ## Fahrplan
 
-1. Grundgerüst und Veröffentlichung
-2. Rätseldatenbank (Lichess-Puzzle-Datenbank, CC0)
-3. Rätsel lösen mit Schwierigkeitsauswahl und eigenem Rating
+1. Grundgerüst und Veröffentlichung ✓
+2. Rätseldatenbank (Lichess-Puzzle-Datenbank, CC0) ✓
+3. Rätsel lösen mit Schwierigkeitsauswahl und eigenem Rating ✓
 4. Analyse mit Stockfish

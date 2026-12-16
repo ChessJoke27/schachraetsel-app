@@ -45,7 +45,15 @@ function loadChunk(name: string): Promise<RawPuzzle[]> {
 }
 
 /** Liefert ein zufälliges Rätsel möglichst nah an der gewünschten Schwierigkeit. */
-export async function randomPuzzle(targetRating: number): Promise<Puzzle> {
+export async function randomPuzzle(targetRating: number, exclude: Set<string> = new Set()): Promise<Puzzle> {
+  for (let attempt = 0; attempt < 8; attempt++) {
+    const p = await pickPuzzle(targetRating)
+    if (!exclude.has(p.id) || attempt === 7) return p
+  }
+  throw new Error('unreachable')
+}
+
+async function pickPuzzle(targetRating: number): Promise<Puzzle> {
   const index = await loadIndex()
   const keys = Object.keys(index.buckets).map(Number)
   const wanted = Math.floor(targetRating / index.bucketSize) * index.bucketSize

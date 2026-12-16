@@ -67,49 +67,171 @@ h1 {
   color: var(--muted);
 }
 
-.levels {
-  margin-top: 24px;
-  display: flex;
+
+
+
+
+
+
+.primary,
+.secondary {
+  display: block;
+  width: min(360px, 100%);
+  padding: 15px;
+  border: none;
+  border-radius: 14px;
+  font-size: 17px;
+  font-weight: 700;
+  text-align: center;
+  text-decoration: none;
+  font-family: inherit;
+}
+
+.primary {
+  margin-top: 8px;
+  background: var(--gold);
+  color: #1e2a3a;
+}
+
+.secondary {
+  background: var(--bg-light);
+  color: var(--text);
+}
+
+.primary:disabled,
+.secondary:disabled {
+  opacity: 0.5;
+}
+
+.stats {
+  margin-top: 20px;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
   gap: 10px;
   width: min(360px, 100%);
 }
 
-.level {
-  flex: 1;
-  padding: 14px 0;
-  border: none;
-  border-radius: 14px;
-  background: var(--gold);
-  color: #1e2a3a;
-  font-size: 16px;
-  font-weight: 700;
-}
-
-.level:disabled {
-  opacity: 0.5;
-}
-
-.sample {
-  margin-top: 16px;
-  width: min(360px, 100%);
-  padding: 14px;
-  border-radius: 14px;
+.stats div {
   background: var(--bg-light);
-  text-align: left;
-  font-size: 14px;
+  border-radius: 14px;
+  padding: 12px 4px;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 2px;
 }
 
-.sample .themes {
+.stats strong {
+  font-size: 22px;
+  color: var(--gold);
+}
+
+.stats span {
+  font-size: 12px;
   color: var(--muted);
 }
 
-.sample code {
-  font-size: 12px;
-  word-break: break-all;
+.segmented {
+  margin-top: 16px;
+  display: flex;
+  width: min(360px, 100%);
+  background: var(--bg-light);
+  border-radius: 12px;
+  padding: 4px;
+}
+
+.segmented button {
+  flex: 1;
+  padding: 10px 0;
+  border: none;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 15px;
+  font-weight: 600;
+  font-family: inherit;
+}
+
+.segmented button.active {
+  background: var(--bg);
+  color: var(--text);
+}
+
+.puzzle {
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 0 24px;
+}
+
+.puzzle-top {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0 16px;
+}
+
+.link {
+  border: none;
+  background: none;
   color: var(--gold);
-  user-select: text;
-  -webkit-user-select: text;
+  font-size: 17px;
+  font-family: inherit;
+  padding: 6px 0;
+}
+
+.muted {
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.status {
+  min-height: 24px;
+  padding: 0 16px;
+  text-align: center;
+  font-weight: 600;
+}
+
+.status-wrong {
+  color: #ff7a7a;
+}
+
+.status-solved {
+  color: #6ee08a;
+}
+
+.board {
+  width: min(100vw, 560px);
+  touch-action: none;
+}
+
+.delta {
+  font-weight: 700;
+  font-size: 18px;
+}
+
+.delta.up {
+  color: #6ee08a;
+}
+
+.delta.down {
+  color: #ff7a7a;
+}
+
+.themes-list {
+  color: var(--muted);
+  font-size: 14px;
+  padding: 0 16px;
+  text-align: center;
+}
+
+.actions {
+  width: 100%;
+  padding: 0 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
 }
