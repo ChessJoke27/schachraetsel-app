@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Chess, type Square } from 'chess.js'
 import { Chessboard } from 'react-chessboard'
+import { usePieces } from './pieces'
 import type { Puzzle } from './puzzles'
 import { themeNames } from './themes'
 import AnalysisScreen from './AnalysisScreen'
@@ -24,6 +25,7 @@ function uci(m: { from: string; to: string; promotion?: string }) {
 export default function PuzzleScreen({ puzzle, onResult, onNext, onHome }: Props) {
   const game = useRef(new Chess(puzzle.fen))
   const [fen, setFen] = useState(puzzle.fen)
+  const pieces = usePieces()
   const [step, setStep] = useState(0) // Index des nächsten erwarteten Zugs in puzzle.moves
   const [status, setStatus] = useState<Status>('loading')
   const [selected, setSelected] = useState<Square | null>(null)
@@ -181,6 +183,7 @@ export default function PuzzleScreen({ puzzle, onResult, onNext, onHome }: Props
           options={{
             id: 'puzzle',
             position: fen,
+            pieces,
             boardOrientation: playerColor,
             squareStyles,
             animationDurationInMs: 200,

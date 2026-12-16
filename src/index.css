@@ -311,3 +311,53 @@ h1 {
   text-align: center;
   font-size: 12px;
 }
+
+.piece-sets {
+  width: 100%;
+  padding: 0 16px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.piece-set {
+  border: 2px solid transparent;
+  border-radius: 14px;
+  background: var(--bg-light);
+  color: var(--text);
+  padding: 10px 8px;
+  font-family: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  align-items: center;
+}
+
+.piece-set.active {
+  border-color: var(--gold);
+}
+
+.piece-preview {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  background: #e3e9f0;
+  border-radius: 8px;
+  width: 100%;
+}
+
+.piece-preview img {
+  width: 100%;
+  aspect-ratio: 1;
+}
+
+.piece-preview img:nth-child(2),
+.piece-preview img:nth-child(4),
+.piece-preview img:nth-child(6) {
+  background: #7a94b0;
+}
+
+.settings-button {
+  margin-top: 4px;
+}

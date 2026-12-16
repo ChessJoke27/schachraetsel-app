@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Chess, type Square } from 'chess.js'
 import { Chessboard } from 'react-chessboard'
+import { usePieces } from './pieces'
 import { engine, formatEval, type EngineInfo } from './engine'
 import type { Puzzle } from './puzzles'
 
@@ -35,6 +36,7 @@ export default function AnalysisScreen({ puzzle, onClose }: Props) {
   // Lösung des Rätsels als Hauptlinie; eigene Züge erzeugen eine Variante ab der aktuellen Stelle.
   const solution = useMemo(() => replay(puzzle.fen, puzzle.moves), [puzzle])
   const [line, setLine] = useState<string[]>(puzzle.moves)
+  const pieces = usePieces()
   const [pos, setPos] = useState(1) // Anzahl gespielter Züge; 1 = nach dem Zug des Gegners
   const [selected, setSelected] = useState<Square | null>(null)
   const [info, setInfo] = useState<EngineInfo | null>(null)
@@ -162,6 +164,7 @@ export default function AnalysisScreen({ puzzle, onClose }: Props) {
             options={{
               id: 'analysis',
               position: fen,
+              pieces,
               boardOrientation: orientation,
               squareStyles,
               arrows,

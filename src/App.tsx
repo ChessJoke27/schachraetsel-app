@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { loadIndex, randomPuzzle, type Puzzle } from './puzzles'
 import { loadStats, recordResult, type Stats } from './stats'
 import PuzzleScreen from './PuzzleScreen'
+import SettingsScreen from './SettingsScreen'
 
 export default function App() {
   const [stats, setStats] = useState<Stats>(loadStats)
@@ -9,6 +10,7 @@ export default function App() {
   const [error, setError] = useState<string | null>(null)
   const [puzzle, setPuzzle] = useState<Puzzle | null>(null)
   const [loading, setLoading] = useState(false)
+  const [settings, setSettings] = useState(false)
 
   useEffect(() => {
     loadIndex()
@@ -37,6 +39,8 @@ export default function App() {
   if (puzzle) {
     return <PuzzleScreen key={puzzle.id} puzzle={puzzle} onResult={onResult} onNext={nextPuzzle} onHome={() => setPuzzle(null)} />
   }
+
+  if (settings) return <SettingsScreen onClose={() => setSettings(false)} />
 
   const played = stats.solved + stats.failed
   return (
@@ -70,8 +74,11 @@ export default function App() {
       <button className="primary" disabled={total === null || loading} onClick={nextPuzzle}>
         {loading ? 'Lade …' : 'Rätsel starten'}
       </button>
+      <button className="secondary settings-button" onClick={() => setSettings(true)}>
+        Figuren wählen
+      </button>
 
-      <p className="version">Version 0.5</p>
+      <p className="version">Version 0.6</p>
     </main>
   )
 }
