@@ -7,6 +7,7 @@ import {
   currentUserId,
   dailyStats,
   ensureSignedIn,
+  explainError,
   leaderboard,
   myFriendCode,
   onlineEnabled,
@@ -34,7 +35,7 @@ export default function LeaderboardScreen({ onClose }: { onClose: () => void }) 
         setError(null)
         setPlayers(p)
       })
-      .catch(() => setError('Keine Verbindung. Bist du online?'))
+      .catch((e) => setError(explainError(e)))
   }, [scope])
 
   useEffect(() => {
@@ -63,7 +64,7 @@ export default function LeaderboardScreen({ onClose }: { onClose: () => void }) 
       setScope('friends')
       load()
     } catch (e) {
-      setMsg((e as Error).message)
+      setMsg(explainError(e))
     }
   }
 

@@ -152,7 +152,7 @@ export async function addFriend(code: string): Promise<void> {
   if (error) {
     if (error.message.includes('unknown code')) throw new Error('Diesen Code gibt es nicht.')
     if (error.message.includes('own code')) throw new Error('Das ist dein eigener Code.')
-    throw new Error('Hat nicht geklappt. Bist du online?')
+    throw new Error(explainError(error))
   }
 }
 
@@ -170,4 +170,17 @@ export async function dailyStats(playerIds: string[], days = 14): Promise<DaySta
 
 export function currentUserId() {
   return userId
+}
+
+/** Macht aus einem Supabase-Fehler eine verständliche Meldung (mit Originaltext). */
+export function explainError(e: unknown): string {
+  const msg = typeof e === 'object' && e && 'message' in e ? String((e as { message: unknown }).message) : String(e)
+  const m = msg.toLowerCase()
+  if (m.includes('anonymous sign-ins are disabled') || m.includes('anonymous'))
+    return 'Anonyme Anmeldung ist in Supabase ausgeschaltet. (Authentication → Sign In / Providers → „Allow anonymous sign-ins“ einschalten)'
+  if (m.includes('does not exist') || m.includes('could not find the table') || m.includes('schema cache'))
+    return 'Die Tabellen fehlen in Supabase. (SQL Editor → supabase-setup.sql ausführen)'
+  if (m.includes('failed to fetch') || m.includes('network') || m.includes('load failed'))
+    return 'Keine Verbindung. Bist du online?'
+  return `Fehler: ${msg}`
 }
