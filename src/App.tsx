@@ -10,6 +10,8 @@ import ProfileEditor from './ProfileEditor'
 import ProfileScreen from './ProfileScreen'
 import PuzzleScreen from './PuzzleScreen'
 import ShopScreen from './ShopScreen'
+import LeaderboardScreen from './LeaderboardScreen'
+import { onlineEnabled, recordDay, syncPlayer } from './online'
 import { setBackgroundTier } from './bgTier'
 import { rankFor } from './progression'
 import { consume, getInventory, grantPuzzleReward, useInventory, xpMultiplier } from './inventory'
@@ -23,11 +25,18 @@ export default function App() {
   const [settings, setSettings] = useState(false)
   const [profile, setProfile] = useState<Profile | null>(loadProfile)
   const inv = useInventory()
-  const [view, setView] = useState<'home' | 'profile' | 'editProfile'>('home')
+  const [view, setView] = useState<'home' | 'profile' | 'editProfile' | 'leaderboard'>('home')
 
   useEffect(() => {
     setBackgroundTier(rankFor(stats.rating).tier.id)
   }, [stats.rating])
+
+  // Online-Profil aktuell halten (kurz verzögert, damit mehrere Änderungen gebündelt werden)
+  useEffect(() => {
+    if (!onlineEnabled || !profile) return
+    const t = window.setTimeout(() => void syncPlayer(profile, stats), 1500)
+    return () => window.clearTimeout(t)
+  }, [profile, stats])
 
   useEffect(() => {
     loadIndex()
@@ -50,6 +59,7 @@ export default function App() {
       const { stats: next, reward } = recordResult(stats, puzzle.id, puzzle.rating, won, { xpMultiplier: xpMultiplier(), keepStreak })
       reward.coins = grantPuzzleReward(won, puzzle.rating, next.streak, !!reward.levelUp, !!reward.rankUp)
       setStats(next)
+      void recordDay(won, next.rating)
       return reward
     },
     [puzzle, stats],
@@ -69,6 +79,7 @@ export default function App() {
   if (!profile) return <ProfileEditor initial={null} onSave={storeProfile} />
   if (view === 'editProfile')
     return <ProfileEditor initial={profile} onSave={storeProfile} onCancel={() => setView('profile')} />
+  if (view === 'leaderboard') return <LeaderboardScreen onClose={() => setView('home')} />
   if (view === 'profile')
     return <ProfileScreen profile={profile} stats={stats} onEdit={() => setView('editProfile')} onClose={() => setView('home')} />
 
@@ -142,11 +153,14 @@ export default function App() {
       <button className="primary" disabled={total === null || loading} onClick={nextPuzzle}>
         {loading ? 'Lade …' : 'Rätsel starten'}
       </button>
+      <button className="secondary" onClick={() => setView('leaderboard')}>
+        🏆 Bestenliste und Freunde
+      </button>
       <button className="secondary settings-button" onClick={() => setSettings(true)}>
         <PixelIcon name="shop" size={22} /> Shop
       </button>
 
-      <p className="version">Version 1.2.1</p>
+      <p className="version">Version 1.3</p>
     </main>
   )
 }

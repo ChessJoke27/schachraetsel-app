@@ -12,6 +12,7 @@
   "dependencies": {
     "@fontsource/jersey-10": "^5.3.1",
     "@fontsource/press-start-2p": "^5.3.1",
+    "@supabase/supabase-js": "^2.120.1",
     "chess.js": "^1.4.0",
     "react": "^19.3.1",
     "react-chessboard": "^5.12.4",
