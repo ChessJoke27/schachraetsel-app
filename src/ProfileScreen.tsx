@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import RankBadge from './RankBadge'
+import Avatar from './Avatar'
 import { RANKS, TIERS, levelFor, rankFor } from './progression'
 import type { Profile } from './profile'
 import type { Stats } from './stats'
@@ -32,7 +33,7 @@ export default function ProfileScreen({ profile, stats, onEdit, onClose }: Props
         </button>
       </header>
 
-      <div className="avatar big">{profile.avatar}</div>
+      <Avatar value={profile.avatar} big />
       <h1 className="profile-name">{profile.name}</h1>
       <p className="subtitle">
         {current.name} · Level {lv.level} · dabei seit {new Date(profile.createdAt).toLocaleDateString('de-DE')}

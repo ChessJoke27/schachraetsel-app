@@ -3,6 +3,7 @@ import { loadIndex, randomPuzzle, type Puzzle } from './puzzles'
 import { loadStats, recordResult, type Stats } from './stats'
 import { levelFor, rankProgress } from './progression'
 import RankBadge from './RankBadge'
+import Avatar from './Avatar'
 import { loadProfile, saveProfile, type Profile } from './profile'
 import ProfileEditor from './ProfileEditor'
 import ProfileScreen from './ProfileScreen'
@@ -66,7 +67,7 @@ export default function App() {
   return (
     <main className="home">
       <button className="home-header" onClick={() => setView('profile')}>
-        <div className="avatar">{profile.avatar}</div>
+        <Avatar value={profile.avatar} />
         <div className="who">
           <strong>{profile.name}</strong>
           <span>Profil und Rangleiter ›</span>
@@ -131,7 +132,7 @@ export default function App() {
         Figuren wählen
       </button>
 
-      <p className="version">Version 0.8</p>
+      <p className="version">Version 0.8.1</p>
     </main>
   )
 }

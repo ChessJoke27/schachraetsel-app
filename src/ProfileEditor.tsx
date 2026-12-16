@@ -1,5 +1,6 @@
-import { useState } from 'react'
-import { AVATARS, type Profile } from './profile'
+import { useRef, useState } from 'react'
+import Avatar from './Avatar'
+import { AVATARS, imageToAvatar, type Profile } from './profile'
 
 interface Props {
   initial: Profile | null
@@ -12,6 +13,19 @@ export default function ProfileEditor({ initial, onSave, onCancel }: Props) {
   const [name, setName] = useState(initial?.name ?? '')
   const [avatar, setAvatar] = useState(initial?.avatar ?? AVATARS[0])
   const valid = name.trim().length >= 2
+  const fileInput = useRef<HTMLInputElement>(null)
+  const [photo, setPhoto] = useState<string | null>(initial?.avatar.startsWith('data:') ? initial.avatar : null)
+
+  const pickPhoto = async (file: File | undefined) => {
+    if (!file) return
+    try {
+      const data = await imageToAvatar(file)
+      setPhoto(data)
+      setAvatar(data)
+    } catch {
+      /* ungültiges Bild ignorieren */
+    }
+  }
 
   return (
     <div className="puzzle profile-editor">
@@ -24,7 +38,7 @@ export default function ProfileEditor({ initial, onSave, onCancel }: Props) {
           <span />
         )}
       </header>
-      <div className="avatar big">{avatar}</div>
+      <Avatar value={avatar} big />
       <h1>{initial ? 'Profil bearbeiten' : 'Willkommen!'}</h1>
       {!initial && <p className="subtitle">Erstelle dein Profil. Du startest als Holz-Bauer mit Rating 100.</p>}
 
@@ -37,13 +51,27 @@ export default function ProfileEditor({ initial, onSave, onCancel }: Props) {
         autoComplete="off"
       />
 
+      <input
+        ref={fileInput}
+        type="file"
+        accept="image/*"
+        hidden
+        onChange={(e) => pickPhoto(e.target.files?.[0])}
+      />
       <div className="avatar-grid">
+        <button className={`avatar-choice photo ${photo && avatar === photo ? 'active' : ''}`} onClick={() => (photo && avatar !== photo ? setAvatar(photo) : fileInput.current?.click())}>
+          {photo ? <img src={photo} alt="" /> : '📷'}
+        </button>
         {AVATARS.map((a) => (
           <button key={a} className={`avatar-choice ${a === avatar ? 'active' : ''}`} onClick={() => setAvatar(a)}>
             {a}
           </button>
         ))}
       </div>
+
+      <button className="link" onClick={() => fileInput.current?.click()}>
+        {photo ? 'Anderes Foto wählen' : 'Eigenes Foto wählen'}
+      </button>
 
       <div className="actions">
         <button
