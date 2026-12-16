@@ -5,7 +5,9 @@ import { usePieces } from './pieces'
 import type { Puzzle } from './puzzles'
 import { themeNames } from './themes'
 import AnalysisScreen from './AnalysisScreen'
-import RankBadge from './RankBadge'
+import Celebration, { type CelebrationEvent } from './Celebration'
+import Effects, { type EffectKind } from './Effects'
+import { BOARDS, consume, freeHintsLeft, spendHint, useInventory } from './inventory'
 import type { Reward } from './stats'
 
 type Status = 'loading' | 'playing' | 'wrong' | 'solved' | 'failed'
@@ -34,7 +36,14 @@ export default function PuzzleScreen({ puzzle, onResult, onNext, onHome }: Props
   const [lastMove, setLastMove] = useState<[string, string] | null>(null)
   const [wrongSquare, setWrongSquare] = useState<string | null>(null)
   const [reward, setReward] = useState<Reward | null>(null)
-  const [celebrate, setCelebrate] = useState(false)
+  const [celebrate, setCelebrate] = useState<CelebrationEvent[] | null>(null)
+  const [hintSquare, setHintSquare] = useState<string | null>(null)
+  const [effectPlay, setEffectPlay] = useState(0)
+  const [notice, setNotice] = useState<string | null>(null)
+  const secondChanceUsed = useRef(false)
+  const [secondChanceShown, setSecondChanceShown] = useState(false)
+  const inv = useInventory()
+  const board = BOARDS.find((b) => b.id === inv.board) ?? BOARDS[0]
   const [analysis, setAnalysis] = useState(false)
   const resultSent = useRef(false)
   const timers = useRef<number[]>([])
@@ -58,7 +67,10 @@ export default function PuzzleScreen({ puzzle, onResult, onNext, onHome }: Props
       resultSent.current = true
       const r = onResult(won)
       setReward(r)
-      if (r && (r.levelUp || r.rankUp)) setCelebrate(true)
+      const events: CelebrationEvent[] = []
+      if (r?.rankUp) events.push({ type: 'rank', rank: r.rankUp })
+      if (r?.levelUp) events.push({ type: 'level', level: r.levelUp })
+      if (events.length) setTimeout(() => setCelebrate(events), won ? 900 : 300)
     },
     [onResult],
   )
@@ -99,16 +111,27 @@ export default function PuzzleScreen({ puzzle, onResult, onNext, onHome }: Props
     if (!correct) {
       setWrongSquare(to)
       setStatus('wrong')
-      report(false)
+      setHintSquare(null)
+      if (!resultSent.current && !secondChanceUsed.current && consume('secondChance')) {
+        secondChanceUsed.current = true
+        setSecondChanceShown(true)
+        setNotice('🛡️ Zweite Chance eingesetzt: Dieser Fehler zählt nicht.')
+      } else {
+        setNotice(null)
+        report(false)
+      }
       later(() => setWrongSquare(null), 700)
       return false
     }
 
     applyMove(uci(made))
     setWrongSquare(null)
+    setHintSquare(null)
     if (isLast) {
-      setStatus(resultSent.current ? 'failed' : 'solved')
+      const won = !resultSent.current
+      setStatus(won ? 'solved' : 'failed')
       report(true)
+      if (won && inv.effect !== 'none') setEffectPlay((n) => n + 1)
       return true
     }
     setStatus('playing')
@@ -116,6 +139,12 @@ export default function PuzzleScreen({ puzzle, onResult, onNext, onHome }: Props
     // Antwort des Gegners
     later(() => applyMove(puzzle.moves[step + 1]), OPPONENT_DELAY)
     return true
+  }
+
+  const hintsAvailable = freeHintsLeft(inv) + inv.items.hint
+  const takeHint = () => {
+    if (hintSquare || !spendHint()) return
+    setHintSquare(puzzle.moves[step].slice(0, 2))
   }
 
   const showSolution = () => {
@@ -158,6 +187,8 @@ export default function PuzzleScreen({ puzzle, onResult, onNext, onHome }: Props
       }
     }
   }
+  if (hintSquare)
+    squareStyles[hintSquare] = { ...squareStyles[hintSquare], boxShadow: 'inset 0 0 0 4px #6ee08a', background: 'rgba(110, 224, 138, 0.45)' }
   if (wrongSquare) squareStyles[wrongSquare] = { background: 'rgba(230, 70, 70, 0.6)' }
 
   const done = status === 'solved' || status === 'failed'
@@ -168,26 +199,8 @@ export default function PuzzleScreen({ puzzle, onResult, onNext, onHome }: Props
 
   return (
     <div className="puzzle">
-      {celebrate && done && reward && (
-        <div className="celebrate" onClick={() => setCelebrate(false)}>
-          <div className="celebrate-card">
-            {reward.rankUp ? (
-              <>
-                <RankBadge rank={reward.rankUp} size={160} animated />
-                <div className="celebrate-title">Neuer Rang!</div>
-                <div className="celebrate-text">Du bist jetzt {reward.rankUp.name}.</div>
-              </>
-            ) : (
-              <>
-                <div className="level-circle">{reward.levelUp}</div>
-                <div className="celebrate-title">Level {reward.levelUp}!</div>
-                <div className="celebrate-text">Weiter so.</div>
-              </>
-            )}
-            <button className="primary">Weiter</button>
-          </div>
-        </div>
-      )}
+      {celebrate && <Celebration events={celebrate} onDone={() => setCelebrate(null)} />}
+      {inv.effect !== 'none' && <Effects kinds={[inv.effect as EffectKind]} play={effectPlay} />}
       <header className="puzzle-top">
         <button className="link" onClick={onHome}>
           ‹ Zurück
@@ -198,7 +211,7 @@ export default function PuzzleScreen({ puzzle, onResult, onNext, onHome }: Props
       <div className={`status status-${status}`}>
         {status === 'loading' && 'Gegner zieht …'}
         {status === 'playing' && `Du spielst ${sideText}. Finde den besten Zug!`}
-        {status === 'wrong' && 'Das war nicht der beste Zug. Versuch es nochmal!'}
+        {status === 'wrong' && (notice ?? 'Das war nicht der beste Zug. Versuch es nochmal!')}
         {status === 'solved' && 'Richtig! Rätsel gelöst 🎉'}
         {status === 'failed' && 'Rätsel beendet. Zählt als nicht gelöst.'}
       </div>
@@ -213,8 +226,8 @@ export default function PuzzleScreen({ puzzle, onResult, onNext, onHome }: Props
             squareStyles,
             animationDurationInMs: 200,
             allowDrawingArrows: true,
-            darkSquareStyle: { backgroundColor: '#7a94b0' },
-            lightSquareStyle: { backgroundColor: '#e3e9f0' },
+            darkSquareStyle: { backgroundColor: board.dark },
+            lightSquareStyle: { backgroundColor: board.light },
             canDragPiece: ({ piece }) =>
               (status === 'playing' || status === 'wrong') && piece.pieceType[0] === (playerColor === 'white' ? 'w' : 'b'),
             onPieceDrop: ({ sourceSquare, targetSquare }) =>
@@ -230,9 +243,13 @@ export default function PuzzleScreen({ puzzle, onResult, onNext, onHome }: Props
             Rating {reward.delta >= 0 ? '+' : ''}
             {reward.delta}
           </span>
-          <span className="xp">+{reward.xp} XP</span>
+          <span className="xp">
+            +{reward.xp} XP{reward.boosted ? ' ⚗️' : ''}
+          </span>
+          <span className="coins-gain">+{reward.coins} 🪙</span>
         </div>
       )}
+      {done && reward?.shieldUsed && <div className="badge-line">🔥 Serien-Schutz eingesetzt: deine Serie bleibt.</div>}
 
       {done && themes.length > 0 && <div className="themes-list">{themes.join(' · ')}</div>}
 
@@ -247,9 +264,17 @@ export default function PuzzleScreen({ puzzle, onResult, onNext, onHome }: Props
             </button>
           </>
         ) : (
-          <button className="secondary" onClick={showSolution} disabled={status === 'loading'}>
-            Lösung zeigen
-          </button>
+          <div className="puzzle-tools">
+            <button className="tool" onClick={takeHint} disabled={status === 'loading' || !!hintSquare || hintsAvailable < 1}>
+              💡 Hinweis ({hintsAvailable})
+            </button>
+            <button className="tool" onClick={showSolution} disabled={status === 'loading'}>
+              Lösung zeigen
+            </button>
+          </div>
+        )}
+        {!done && inv.items.secondChance > 0 && !secondChanceShown && (
+          <div className="badge-line">🛡️ Zweite Chance bereit ({inv.items.secondChance})</div>
         )}
       </div>
     </div>

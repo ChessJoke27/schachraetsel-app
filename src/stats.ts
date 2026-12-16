@@ -19,6 +19,14 @@ export interface Reward {
   xp: number
   levelUp: number | null
   rankUp: Rank | null
+  coins: number
+  shieldUsed: boolean
+  boosted: boolean
+}
+
+export interface ResultOptions {
+  xpMultiplier: number
+  keepStreak: boolean
 }
 
 const KEY = 'schachraetsel.stats.v2'
@@ -54,11 +62,17 @@ export function ratingChange(player: number, puzzle: number, games: number, won:
   return Math.round(k * ((won ? 1 : 0) - expected))
 }
 
-export function recordResult(s: Stats, puzzleId: string, puzzleRating: number, won: boolean): { stats: Stats; reward: Reward } {
+export function recordResult(
+  s: Stats,
+  puzzleId: string,
+  puzzleRating: number,
+  won: boolean,
+  opts: ResultOptions = { xpMultiplier: 1, keepStreak: false },
+): { stats: Stats; reward: Reward } {
   const delta = ratingChange(s.rating, puzzleRating, s.solved + s.failed, won)
-  const streak = won ? s.streak + 1 : 0
+  const streak = won ? s.streak + 1 : opts.keepStreak ? s.streak : 0
   const rating = Math.max(100, s.rating + delta)
-  const xpGain = xpFor(won, puzzleRating, streak)
+  const xpGain = Math.round(xpFor(won, puzzleRating, streak) * opts.xpMultiplier)
   const oldLevel = levelFor(s.xp).level
   const newLevel = levelFor(s.xp + xpGain).level
   const rank = rankFor(rating)
@@ -80,6 +94,9 @@ export function recordResult(s: Stats, puzzleId: string, puzzleRating: number, w
       xp: xpGain,
       levelUp: newLevel > oldLevel ? newLevel : null,
       rankUp: rank.index > s.peakRank ? rank : null,
+      coins: 0,
+      shieldUsed: opts.keepStreak,
+      boosted: opts.xpMultiplier >= 2,
     },
   }
 }

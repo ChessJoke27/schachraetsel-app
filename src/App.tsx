@@ -8,7 +8,8 @@ import { loadProfile, saveProfile, type Profile } from './profile'
 import ProfileEditor from './ProfileEditor'
 import ProfileScreen from './ProfileScreen'
 import PuzzleScreen from './PuzzleScreen'
-import SettingsScreen from './SettingsScreen'
+import ShopScreen from './ShopScreen'
+import { consume, getInventory, grantPuzzleReward, useInventory, xpMultiplier } from './inventory'
 
 export default function App() {
   const [stats, setStats] = useState<Stats>(loadStats)
@@ -18,6 +19,7 @@ export default function App() {
   const [loading, setLoading] = useState(false)
   const [settings, setSettings] = useState(false)
   const [profile, setProfile] = useState<Profile | null>(loadProfile)
+  const inv = useInventory()
   const [view, setView] = useState<'home' | 'profile' | 'editProfile'>('home')
 
   useEffect(() => {
@@ -37,7 +39,9 @@ export default function App() {
   const onResult = useCallback(
     (won: boolean) => {
       if (!puzzle) return null
-      const { stats: next, reward } = recordResult(stats, puzzle.id, puzzle.rating, won)
+      const keepStreak = !won && stats.streak > 0 && getInventory().items.streakShield > 0 && consume('streakShield')
+      const { stats: next, reward } = recordResult(stats, puzzle.id, puzzle.rating, won, { xpMultiplier: xpMultiplier(), keepStreak })
+      reward.coins = grantPuzzleReward(won, puzzle.rating, next.streak, !!reward.levelUp, !!reward.rankUp)
       setStats(next)
       return reward
     },
@@ -48,7 +52,7 @@ export default function App() {
     return <PuzzleScreen key={puzzle.id} puzzle={puzzle} onResult={onResult} onNext={nextPuzzle} onHome={() => setPuzzle(null)} />
   }
 
-  if (settings) return <SettingsScreen onClose={() => setSettings(false)} />
+  if (settings) return <ShopScreen onClose={() => setSettings(false)} />
 
   const storeProfile = (p: Profile) => {
     saveProfile(p)
@@ -72,6 +76,7 @@ export default function App() {
           <strong>{profile.name}</strong>
           <span>Profil und Rangleiter ›</span>
         </div>
+        <span className="home-coins">🪙 {inv.coins}</span>
       </button>
 
       <button className="rank-card" onClick={() => setView('profile')}>
@@ -129,10 +134,10 @@ export default function App() {
         {loading ? 'Lade …' : 'Rätsel starten'}
       </button>
       <button className="secondary settings-button" onClick={() => setSettings(true)}>
-        Figuren wählen
+        🛒 Shop
       </button>
 
-      <p className="version">Version 0.9</p>
+      <p className="version">Version 1.0</p>
     </main>
   )
 }

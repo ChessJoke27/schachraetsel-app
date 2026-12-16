@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Chess, type Square } from 'chess.js'
 import { Chessboard } from 'react-chessboard'
 import { usePieces } from './pieces'
+import { BOARDS, useInventory } from './inventory'
 import { engine, formatEval, type EngineInfo } from './engine'
 import type { Puzzle } from './puzzles'
 
@@ -37,6 +38,8 @@ export default function AnalysisScreen({ puzzle, onClose }: Props) {
   const solution = useMemo(() => replay(puzzle.fen, puzzle.moves), [puzzle])
   const [line, setLine] = useState<string[]>(puzzle.moves)
   const pieces = usePieces()
+  const inv = useInventory()
+  const board = BOARDS.find((b) => b.id === inv.board) ?? BOARDS[0]
   const [pos, setPos] = useState(1) // Anzahl gespielter Züge; 1 = nach dem Zug des Gegners
   const [selected, setSelected] = useState<Square | null>(null)
   const [info, setInfo] = useState<EngineInfo | null>(null)
@@ -169,8 +172,8 @@ export default function AnalysisScreen({ puzzle, onClose }: Props) {
               squareStyles,
               arrows,
               animationDurationInMs: 150,
-              darkSquareStyle: { backgroundColor: '#7a94b0' },
-              lightSquareStyle: { backgroundColor: '#e3e9f0' },
+              darkSquareStyle: { backgroundColor: board.dark },
+              lightSquareStyle: { backgroundColor: board.light },
               onPieceDrop: ({ sourceSquare, targetSquare }) =>
                 targetSquare ? play(sourceSquare as Square, targetSquare as Square) : false,
               onSquareClick: ({ square }) => onSquareClick(square as Square),
