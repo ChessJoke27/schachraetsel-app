@@ -4,6 +4,8 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+  schedule:
+    - cron: '0 4 * * 1' # jeden Montag neue Rätsel aus der Lichess-Datenbank
 
 permissions:
   contents: read
@@ -24,6 +26,20 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - id: week
+        run: echo "week=$(date +%G-%V)" >> "$GITHUB_OUTPUT"
+      - id: cache
+        uses: actions/cache@v4
+        with:
+          path: .cache
+          key: lichess-puzzles-${{ steps.week.outputs.week }}
+      - name: Lichess-Rätseldatenbank herunterladen
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p .cache
+          curl -fsSL -o .cache/lichess_db_puzzle.csv.zst https://database.lichess.org/lichess_db_puzzle.csv.zst
+      - name: Rätselpakete erzeugen
+        run: zstd -dc .cache/lichess_db_puzzle.csv.zst | node scripts/build-puzzles.mjs
       - run: npm run build
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3

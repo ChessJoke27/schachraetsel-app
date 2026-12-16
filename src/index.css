@@ -59,24 +59,57 @@ h1 {
   color: var(--muted);
 }
 
-.primary {
-  margin-top: 24px;
-  width: min(320px, 100%);
-  padding: 16px;
-  border: none;
-  border-radius: 16px;
-  background: var(--gold);
-  color: #1e2a3a;
-  font-size: 18px;
-  font-weight: 700;
-}
 
-.primary:disabled {
-  opacity: 0.5;
-}
 
 .version {
   margin-top: 32px;
   font-size: 13px;
   color: var(--muted);
+}
+
+.levels {
+  margin-top: 24px;
+  display: flex;
+  gap: 10px;
+  width: min(360px, 100%);
+}
+
+.level {
+  flex: 1;
+  padding: 14px 0;
+  border: none;
+  border-radius: 14px;
+  background: var(--gold);
+  color: #1e2a3a;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.level:disabled {
+  opacity: 0.5;
+}
+
+.sample {
+  margin-top: 16px;
+  width: min(360px, 100%);
+  padding: 14px;
+  border-radius: 14px;
+  background: var(--bg-light);
+  text-align: left;
+  font-size: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.sample .themes {
+  color: var(--muted);
+}
+
+.sample code {
+  font-size: 12px;
+  word-break: break-all;
+  color: var(--gold);
+  user-select: text;
+  -webkit-user-select: text;
 }

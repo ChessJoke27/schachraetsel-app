@@ -22,3 +22,7 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# wird beim Build aus der Lichess-Datenbank erzeugt
+public/puzzles/
+.cache/
