@@ -88,3 +88,9 @@ $$;
 
 revoke all on function public.add_friend(text) from public;
 grant execute on function public.add_friend(text) to authenticated;
+
+-- Tabellenrechte (neue Supabase-Projekte vergeben diese nicht mehr automatisch)
+grant usage on schema public to anon, authenticated;
+grant select, insert, update on public.players to authenticated;
+grant select, delete on public.friends to authenticated;
+grant select, insert, update on public.daily_stats to authenticated;
