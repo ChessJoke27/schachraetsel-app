@@ -71,7 +71,7 @@ export default function App() {
         {loading ? 'Lade …' : 'Rätsel starten'}
       </button>
 
-      <p className="version">Version 0.4</p>
+      <p className="version">Version 0.5</p>
     </main>
   )
 }

@@ -3,6 +3,7 @@ import { Chess, type Square } from 'chess.js'
 import { Chessboard } from 'react-chessboard'
 import type { Puzzle } from './puzzles'
 import { themeNames } from './themes'
+import AnalysisScreen from './AnalysisScreen'
 
 type Status = 'loading' | 'playing' | 'wrong' | 'solved' | 'failed'
 
@@ -29,6 +30,7 @@ export default function PuzzleScreen({ puzzle, onResult, onNext, onHome }: Props
   const [lastMove, setLastMove] = useState<[string, string] | null>(null)
   const [wrongSquare, setWrongSquare] = useState<string | null>(null)
   const [delta, setDelta] = useState<number | null>(null)
+  const [analysis, setAnalysis] = useState(false)
   const resultSent = useRef(false)
   const timers = useRef<number[]>([])
 
@@ -155,6 +157,8 @@ export default function PuzzleScreen({ puzzle, onResult, onNext, onHome }: Props
   const themes = themeNames(puzzle.themes)
   const sideText = playerColor === 'white' ? 'Weiß' : 'Schwarz'
 
+  if (analysis) return <AnalysisScreen puzzle={puzzle} onClose={() => setAnalysis(false)} />
+
   return (
     <div className="puzzle">
       <header className="puzzle-top">
@@ -204,6 +208,9 @@ export default function PuzzleScreen({ puzzle, onResult, onNext, onHome }: Props
       <div className="actions">
         {done ? (
           <>
+            <button className="secondary" onClick={() => setAnalysis(true)}>
+              Analyse
+            </button>
             <button className="primary" onClick={onNext}>
               Nächstes Rätsel
             </button>

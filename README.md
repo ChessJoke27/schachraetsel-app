@@ -23,4 +23,9 @@ Jeder Push auf `main` wird automatisch über GitHub Actions auf GitHub Pages ver
 1. Grundgerüst und Veröffentlichung ✓
 2. Rätseldatenbank (Lichess-Puzzle-Datenbank, CC0) ✓
 3. Rätsel lösen mit Schwierigkeitsauswahl und eigenem Rating ✓
-4. Analyse mit Stockfish
+4. Analyse mit Stockfish ✓
+
+## Lizenzen
+
+- Rätsel: [Lichess-Rätseldatenbank](https://database.lichess.org/#puzzles), CC0
+- Engine: [Stockfish](https://stockfishchess.org/) über [stockfish.js](https://github.com/nmrugg/stockfish.js), GPL-3.0 (`public/engine/`)

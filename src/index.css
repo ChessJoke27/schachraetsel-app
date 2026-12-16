@@ -212,3 +212,102 @@ h1 {
   align-items: center;
   gap: 10px;
 }
+
+.engine-line {
+  width: min(100vw, 560px);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 12px;
+  min-height: 28px;
+  font-size: 14px;
+}
+
+.engine-line .eval {
+  font-weight: 800;
+  color: var(--gold);
+  min-width: 56px;
+}
+
+.engine-line .pv {
+  flex: 1;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.engine-line .depth {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.analysis-board {
+  width: min(100vw, 560px);
+  display: flex;
+  touch-action: none;
+}
+
+.evalbar {
+  width: 10px;
+  background: #555;
+  display: flex;
+  flex-direction: column-reverse;
+}
+
+.evalbar-fill {
+  transition: height 0.3s;
+}
+
+.board-inner {
+  flex: 1;
+}
+
+.moves {
+  width: 100%;
+  padding: 0 16px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.move {
+  border: none;
+  border-radius: 8px;
+  padding: 6px 9px;
+  background: var(--bg-light);
+  color: var(--text);
+  font-size: 15px;
+  font-family: inherit;
+}
+
+.move.variation {
+  color: #8fd3ff;
+}
+
+.move.current {
+  background: var(--gold);
+  color: #1e2a3a;
+}
+
+.nav {
+  display: flex;
+  gap: 10px;
+  width: min(360px, calc(100% - 32px));
+}
+
+.nav button {
+  flex: 1;
+  padding: 12px 0;
+  border: none;
+  border-radius: 12px;
+  background: var(--bg-light);
+  color: var(--text);
+  font-size: 18px;
+}
+
+.hint {
+  padding: 0 24px;
+  text-align: center;
+  font-size: 12px;
+}
