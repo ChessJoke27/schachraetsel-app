@@ -4,6 +4,7 @@ import { Chessboard } from 'react-chessboard'
 import { usePieces } from './pieces'
 import type { Puzzle } from './puzzles'
 import { themeNames } from './themes'
+import PixelIcon from './PixelIcon'
 import AnalysisScreen from './AnalysisScreen'
 import Celebration, { type CelebrationEvent } from './Celebration'
 import Effects, { type EffectKind } from './Effects'
@@ -246,7 +247,9 @@ export default function PuzzleScreen({ puzzle, onResult, onNext, onHome }: Props
           <span className="xp">
             +{reward.xp} XP{reward.boosted ? ' ⚗️' : ''}
           </span>
-          <span className="coins-gain">+{reward.coins} 🪙</span>
+          <span className="coins-gain">
+            +{reward.coins} <PixelIcon name="coin" size={16} />
+          </span>
         </div>
       )}
       {done && reward?.shieldUsed && <div className="badge-line">🔥 Serien-Schutz eingesetzt: deine Serie bleibt.</div>}
@@ -266,7 +269,7 @@ export default function PuzzleScreen({ puzzle, onResult, onNext, onHome }: Props
         ) : (
           <div className="puzzle-tools">
             <button className="tool" onClick={takeHint} disabled={status === 'loading' || !!hintSquare || hintsAvailable < 1}>
-              💡 Hinweis ({hintsAvailable})
+              <PixelIcon name="hint" size={18} /> Hinweis ({hintsAvailable})
             </button>
             <button className="tool" onClick={showSolution} disabled={status === 'loading'}>
               Lösung zeigen

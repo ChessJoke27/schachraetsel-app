@@ -3,12 +3,15 @@ import { loadIndex, randomPuzzle, type Puzzle } from './puzzles'
 import { loadStats, recordResult, type Stats } from './stats'
 import { levelFor, rankProgress } from './progression'
 import RankBadge from './RankBadge'
+import PixelIcon from './PixelIcon'
 import Avatar from './Avatar'
 import { loadProfile, saveProfile, type Profile } from './profile'
 import ProfileEditor from './ProfileEditor'
 import ProfileScreen from './ProfileScreen'
 import PuzzleScreen from './PuzzleScreen'
 import ShopScreen from './ShopScreen'
+import { setBackgroundTier } from './bgTier'
+import { rankFor } from './progression'
 import { consume, getInventory, grantPuzzleReward, useInventory, xpMultiplier } from './inventory'
 
 export default function App() {
@@ -21,6 +24,10 @@ export default function App() {
   const [profile, setProfile] = useState<Profile | null>(loadProfile)
   const inv = useInventory()
   const [view, setView] = useState<'home' | 'profile' | 'editProfile'>('home')
+
+  useEffect(() => {
+    setBackgroundTier(rankFor(stats.rating).tier.id)
+  }, [stats.rating])
 
   useEffect(() => {
     loadIndex()
@@ -76,7 +83,9 @@ export default function App() {
           <strong>{profile.name}</strong>
           <span>Profil und Rangleiter ›</span>
         </div>
-        <span className="home-coins">🪙 {inv.coins}</span>
+        <span className="home-coins">
+          <PixelIcon name="coin" size={18} /> {inv.coins}
+        </span>
       </button>
 
       <button className="rank-card" onClick={() => setView('profile')}>
@@ -134,10 +143,10 @@ export default function App() {
         {loading ? 'Lade …' : 'Rätsel starten'}
       </button>
       <button className="secondary settings-button" onClick={() => setSettings(true)}>
-        🛒 Shop
+        <PixelIcon name="shop" size={22} /> Shop
       </button>
 
-      <p className="version">Version 1.0</p>
+      <p className="version">Version 1.1</p>
     </main>
   )
 }

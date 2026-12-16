@@ -1,0 +1,400 @@
+/* ===================== Pixel-Art-Stil ===================== */
+/* Liegt über index.css: eckige Pixel-Rahmen, Pixel-Schrift, halbtransparente Panels,
+   damit der lebende Hintergrund (Background.tsx) durchscheint. */
+
+:root {
+  --px: 3px;
+  --panel: rgba(12, 17, 27, 0.82);
+  --panel-light: rgba(30, 42, 60, 0.88);
+  --edge: #05070b;
+  --hi: rgba(255, 255, 255, 0.12);
+  --lo: rgba(0, 0, 0, 0.35);
+  font-family: 'Jersey 10', system-ui, sans-serif;
+}
+
+body,
+button,
+input {
+  font-family: 'Jersey 10', system-ui, sans-serif !important;
+  font-weight: 400 !important;
+  /* Jersey 10 ist schmal und klein: optisch an die alte Schriftgröße angleichen */
+  font-size-adjust: 0.56;
+  letter-spacing: 0.02em;
+}
+
+strong,
+b {
+  font-weight: 400 !important;
+}
+
+h1,
+.shop-title,
+.rank-name,
+.celebrate-label,
+.level-circle,
+.stats strong,
+.coins,
+.home-coins {
+  font-family: 'Press Start 2P', 'Jersey 10', monospace !important;
+  letter-spacing: 0;
+}
+
+h1 {
+  font-size: 22px !important;
+  line-height: 1.4;
+}
+
+.rank-name {
+  font-size: 16px !important;
+  line-height: 1.5;
+}
+
+.stats strong {
+  font-size: 15px !important;
+  line-height: 1.6;
+}
+
+.coins,
+.home-coins {
+  font-size: 13px !important;
+}
+
+img,
+canvas {
+  image-rendering: pixelated;
+}
+
+.rank-image,
+.piece-preview img,
+.avatar img {
+  image-rendering: auto;
+}
+
+/* Pixel-Rahmen mit abgeschnittenen Ecken */
+.primary,
+.secondary,
+.tool,
+.buy,
+.use,
+.stats div,
+.rank-card,
+.level-card,
+.shop-item,
+.cosmetic,
+.tabs button,
+.nav button,
+.move,
+.avatar-choice,
+.name-input,
+.piece-set,
+.shop-icon,
+.engine-line,
+.avatar,
+.reward,
+.badge-line,
+.status {
+  border-radius: 0 !important;
+  box-shadow:
+    0 calc(-1 * var(--px)) 0 0 var(--edge),
+    0 var(--px) 0 0 var(--edge),
+    calc(-1 * var(--px)) 0 0 0 var(--edge),
+    var(--px) 0 0 0 var(--edge),
+    inset var(--px) var(--px) 0 0 var(--hi),
+    inset calc(-1 * var(--px)) calc(-1 * var(--px)) 0 0 var(--lo) !important;
+}
+
+.stats div,
+.rank-card,
+.level-card,
+.shop-item,
+.cosmetic,
+.engine-line,
+.name-input {
+  background: var(--panel) !important;
+  border: none !important;
+}
+
+.secondary,
+.tool,
+.tabs button,
+.nav button,
+.move,
+.avatar-choice,
+.shop-icon,
+.avatar {
+  background: var(--panel-light) !important;
+}
+
+.primary,
+.buy,
+.tabs button.active,
+.move.current {
+  background: var(--gold) !important;
+  color: #2a1d00 !important;
+  box-shadow:
+    0 calc(-1 * var(--px)) 0 0 var(--edge),
+    0 var(--px) 0 0 var(--edge),
+    calc(-1 * var(--px)) 0 0 0 var(--edge),
+    var(--px) 0 0 0 var(--edge),
+    inset var(--px) var(--px) 0 0 #ffe9a3,
+    inset calc(-1 * var(--px)) calc(-1 * var(--px)) 0 0 #b8860b !important;
+}
+
+.use {
+  background: #5aa9ff !important;
+  box-shadow:
+    0 calc(-1 * var(--px)) 0 0 var(--edge),
+    0 var(--px) 0 0 var(--edge),
+    calc(-1 * var(--px)) 0 0 0 var(--edge),
+    var(--px) 0 0 0 var(--edge),
+    inset var(--px) var(--px) 0 0 #a8d2ff,
+    inset calc(-1 * var(--px)) calc(-1 * var(--px)) 0 0 #2f6fb5 !important;
+}
+
+/* gedrückt: ein Pixel nach unten */
+.primary:active,
+.secondary:active,
+.tool:active,
+.buy:active,
+.use:active,
+.tabs button:active,
+.nav button:active,
+.avatar-choice:active {
+  transform: translateY(var(--px));
+}
+
+.shop-item.active,
+.cosmetic.active,
+.avatar-choice.active,
+.piece-set.active,
+.ladder-rank.current {
+  outline: var(--px) solid var(--gold) !important;
+  outline-offset: var(--px);
+  border-radius: 0 !important;
+}
+
+.status {
+  background: var(--panel);
+  padding: 8px 14px !important;
+  margin: 0 12px;
+}
+
+.reward {
+  background: var(--panel);
+  padding: 8px 14px;
+}
+
+.badge-line {
+  background: var(--panel);
+  padding: 6px 10px;
+}
+
+/* Fortschrittsbalken in Pixel-Segmenten */
+.bar {
+  border-radius: 0 !important;
+  height: 12px !important;
+  background: #05070b !important;
+  padding: 2px;
+}
+
+.bar-fill {
+  border-radius: 0 !important;
+  background-image: repeating-linear-gradient(90deg, transparent 0 8px, rgba(0, 0, 0, 0.35) 8px 10px) !important;
+  background-color: var(--gold);
+}
+
+.bar-fill.blue {
+  background-color: #5aa9ff !important;
+}
+
+.bar-fill.gold {
+  background-color: var(--gold) !important;
+}
+
+.level-circle {
+  border-radius: 0 !important;
+  box-shadow:
+    0 -4px 0 0 var(--edge),
+    0 4px 0 0 var(--edge),
+    -4px 0 0 0 var(--edge),
+    4px 0 0 0 var(--edge),
+    inset 4px 4px 0 0 #a8d2ff,
+    inset -4px -4px 0 0 #2f6fb5 !important;
+}
+
+.level-circle.huge {
+  box-shadow:
+    0 -6px 0 0 var(--edge),
+    0 6px 0 0 var(--edge),
+    -6px 0 0 0 var(--edge),
+    6px 0 0 0 var(--edge),
+    inset 6px 6px 0 0 #a8d2ff,
+    inset -6px -6px 0 0 #2f6fb5,
+    0 0 40px #5aa9ff !important;
+  font-size: 44px !important;
+}
+
+.level-circle.small {
+  font-size: 12px !important;
+}
+
+.board,
+.analysis-board {
+  box-shadow: 0 0 0 var(--px) var(--edge), 0 0 0 calc(2 * var(--px)) rgba(255, 255, 255, 0.15);
+}
+
+.home,
+.puzzle,
+.home *,
+.puzzle * {
+  -webkit-font-smoothing: none;
+}
+
+.subtitle,
+.muted,
+.bar-label,
+.themes-list {
+  text-shadow: 2px 2px 0 rgba(0, 0, 0, 0.8);
+}
+
+.version {
+  text-shadow: 2px 2px 0 rgba(0, 0, 0, 0.8);
+}
+
+/* Lebender Hintergrund */
+.bg-layer {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  z-index: 0;
+  image-rendering: pixelated;
+  object-fit: cover;
+  pointer-events: none;
+}
+
+html,
+body {
+  background: #05070b !important;
+}
+
+.home,
+.puzzle {
+  z-index: 1;
+}
+
+/* ---------- Pixel-Shop ---------- */
+.pixel-icon {
+  image-rendering: pixelated;
+  flex-shrink: 0;
+  vertical-align: middle;
+}
+
+.coins,
+.home-coins,
+.buy,
+.coins-gain,
+.tool,
+.secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+.shop-sign {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: var(--panel);
+  padding: 8px 18px;
+  box-shadow:
+    0 -3px 0 0 var(--edge), 0 3px 0 0 var(--edge), -3px 0 0 0 var(--edge), 3px 0 0 0 var(--edge),
+    inset 3px 3px 0 0 var(--hi), inset -3px -3px 0 0 var(--lo);
+}
+
+.slot-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+}
+
+.slot {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 6px;
+  padding: 12px 10px;
+  background: var(--panel);
+  color: var(--muted);
+  font-size: 12px;
+  box-shadow:
+    0 -3px 0 0 var(--edge), 0 3px 0 0 var(--edge), -3px 0 0 0 var(--edge), 3px 0 0 0 var(--edge),
+    inset 3px 3px 0 0 var(--hi), inset -3px -3px 0 0 var(--lo);
+}
+
+.slot.active {
+  outline: 3px solid var(--gold);
+  outline-offset: 3px;
+}
+
+.slot strong {
+  color: var(--text);
+  font-size: 15px;
+}
+
+.slot-text {
+  min-height: 30px;
+}
+
+.slot .buy,
+.slot .use {
+  width: 100%;
+  margin-top: auto;
+}
+
+.slot-count {
+  position: absolute;
+  top: 6px;
+  right: 8px;
+  color: var(--gold);
+  font-weight: 700;
+  font-size: 12px;
+  text-shadow: 2px 2px 0 #000;
+}
+
+.slot-pedestal {
+  width: 84px;
+  height: 84px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  background:
+    radial-gradient(ellipse 45% 12% at 50% 88%, rgba(0, 0, 0, 0.55), transparent 70%),
+    radial-gradient(circle at 50% 45%, rgba(255, 255, 255, 0.1), transparent 65%);
+}
+
+.float {
+  animation: float 2.2s steps(6) infinite;
+}
+
+.slot:nth-child(2n) .float {
+  animation-delay: -1.1s;
+}
+
+@keyframes float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-6px);
+  }
+}
+
+.pips i {
+  border-radius: 0 !important;
+}

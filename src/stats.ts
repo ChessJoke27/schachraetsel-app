@@ -56,9 +56,12 @@ export function saveStats(s: Stats) {
 
 /** Elo-Wertung: wie stark ändert sich dein Rating bei diesem Ergebnis? */
 export function ratingChange(player: number, puzzle: number, games: number, won: boolean): number {
-  const expected = 1 / (1 + 10 ** ((puzzle - player) / 400))
-  // Am Anfang bewegt sich das Rating schneller, damit du schnell dein Niveau findest.
-  const k = games < 20 ? 48 : games < 60 ? 32 : 20
+  // Abstand begrenzen: sonst bringen viel zu schwere Rätsel (z. B. am Anfang, die leichtesten
+  // Rätsel haben ~400) riesige Gewinne und Fehler kosten fast nichts.
+  const diff = Math.max(-150, Math.min(150, puzzle - player))
+  const expected = 1 / (1 + 10 ** (diff / 400))
+  // Am Anfang bewegt sich das Rating etwas schneller, später langsamer.
+  const k = games < 30 ? 16 : games < 150 ? 12 : 8
   return Math.round(k * ((won ? 1 : 0) - expected))
 }
 

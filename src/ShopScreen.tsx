@@ -16,6 +16,7 @@ import {
   useInventory,
 } from './inventory'
 import Effects, { type EffectKind } from './Effects'
+import PixelIcon from './PixelIcon'
 import { PIECE_SETS, pieceUrl, setPieceSet, usePieceSet, type PieceSetId } from './settings'
 
 const TABS = ['Items', 'Fähigkeiten', 'Bretter', 'Figuren', 'Effekte'] as const
@@ -35,7 +36,11 @@ export default function ShopScreen({ onClose }: { onClose: () => void }) {
 
   const priceButton = (price: number, onBuy: () => void, label?: string) => (
     <button className="buy" disabled={inv.coins < price} onClick={onBuy}>
-      {label ?? <>🪙 {price}</>}
+      {label ?? (
+        <>
+          <PixelIcon name="coin" size={16} /> {price}
+        </>
+      )}
     </button>
   )
 
@@ -47,10 +52,13 @@ export default function ShopScreen({ onClose }: { onClose: () => void }) {
           ‹ Zurück
         </button>
         <span className="coins" key={bump}>
-          🪙 {inv.coins}
+          <PixelIcon name="coin" size={20} /> {inv.coins}
         </span>
       </header>
-      <h1 className="shop-title">Shop</h1>
+      <div className="shop-sign">
+        <PixelIcon name="shop" size={56} />
+        <h1 className="shop-title">Shop</h1>
+      </div>
 
       <div className="tabs">
         {TABS.map((t) => (
@@ -61,19 +69,18 @@ export default function ShopScreen({ onClose }: { onClose: () => void }) {
       </div>
 
       <div className="shop-list">
-        {tab === 'Items' &&
-          ITEMS.map((it) => (
-            <div key={it.id} className="shop-item">
-              <div className="shop-icon">{it.icon}</div>
-              <div className="shop-info">
-                <strong>
-                  {it.name} <span className="owned">×{inv.items[it.id]}</span>
-                </strong>
-                <span>{it.text}</span>
+        {tab === 'Items' && (
+          <div className="slot-grid">
+            {ITEMS.map((it) => (
+              <div key={it.id} className="slot">
+                <span className="slot-count">×{inv.items[it.id]}</span>
+                <div className="slot-pedestal">
+                  <PixelIcon name={it.id} size={56} className="float" />
+                </div>
+                <strong>{it.name}</strong>
+                <span className="slot-text">{it.text}</span>
                 {it.id === 'hint' && freeHintsLeft(inv) > 0 && <span className="free">+{freeHintsLeft(inv)} gratis heute</span>}
                 {it.id === 'xpBoost' && inv.xpBoostLeft > 0 && <span className="free">Aktiv: noch {inv.xpBoostLeft} Rätsel</span>}
-              </div>
-              <div className="shop-buttons">
                 {priceButton(it.price, () => pay(buyItem(it.id)))}
                 {it.id === 'xpBoost' && inv.items.xpBoost > 0 && (
                   <button className="use" onClick={() => drinkXpBoost()}>
@@ -81,32 +88,37 @@ export default function ShopScreen({ onClose }: { onClose: () => void }) {
                   </button>
                 )}
               </div>
-            </div>
-          ))}
+            ))}
+          </div>
+        )}
 
-        {tab === 'Fähigkeiten' &&
-          SKILLS.map((sk) => {
-            const lvl = inv.skills[sk.id]
-            const maxed = lvl >= sk.max
-            return (
-              <div key={sk.id} className="shop-item">
-                <div className="shop-icon">{sk.icon}</div>
-                <div className="shop-info">
+        {tab === 'Fähigkeiten' && (
+          <div className="slot-grid">
+            {SKILLS.map((sk) => {
+              const lvl = inv.skills[sk.id]
+              const maxed = lvl >= sk.max
+              return (
+                <div key={sk.id} className="slot">
+                  <span className="slot-count">
+                    Stufe {lvl}/{sk.max}
+                  </span>
+                  <div className="slot-pedestal">
+                    <PixelIcon name={sk.id} size={56} className="float" />
+                  </div>
                   <strong>{sk.name}</strong>
-                  <span>{lvl > 0 ? `Jetzt: ${sk.text(lvl)}` : 'Noch nicht gelernt'}</span>
-                  {!maxed && <span className="free">Nächste Stufe: {sk.text(lvl + 1)}</span>}
+                  <span className="slot-text">{lvl > 0 ? sk.text(lvl) : 'Noch nicht gelernt'}</span>
+                  {!maxed && <span className="free">Nächste: {sk.text(lvl + 1)}</span>}
                   <div className="pips">
                     {Array.from({ length: sk.max }, (_, i) => (
                       <i key={i} className={i < lvl ? 'on' : ''} />
                     ))}
                   </div>
-                </div>
-                <div className="shop-buttons">
                   {maxed ? <span className="maxed">MAX</span> : priceButton(skillPrice(sk.base, lvl), () => pay(buySkill(sk.id)))}
                 </div>
-              </div>
-            )
-          })}
+              )
+            })}
+          </div>
+        )}
 
         {tab === 'Bretter' && (
           <div className="cosmetic-grid">
@@ -173,23 +185,21 @@ export default function ShopScreen({ onClose }: { onClose: () => void }) {
 
         {tab === 'Effekte' && (
           <>
-            <p className="muted shop-hint">Wird abgespielt, wenn du ein Rätsel richtig löst. Tippe auf das Symbol für eine Vorschau.</p>
-            {EFFECTS.map((e) => {
-              const key = `effect:${e.id}`
-              const owned = inv.owned.includes(key)
-              const active = inv.effect === e.id
-              return (
-                <div key={e.id} className={`shop-item ${active ? 'active' : ''}`}>
-                  <button
-                    className="shop-icon"
-                    onClick={() => e.id !== 'none' && setPreview({ kind: e.id as EffectKind, n: (preview?.n ?? 0) + 1 })}
-                  >
-                    {e.icon}
-                  </button>
-                  <div className="shop-info">
+            <p className="muted shop-hint">Spielt ab, wenn du ein Rätsel richtig löst. Tippe auf das Bild für eine Vorschau.</p>
+            <div className="slot-grid">
+              {EFFECTS.map((e) => {
+                const key = `effect:${e.id}`
+                const owned = inv.owned.includes(key)
+                const active = inv.effect === e.id
+                return (
+                  <div key={e.id} className={`slot ${active ? 'active' : ''}`}>
+                    <button
+                      className="slot-pedestal"
+                      onClick={() => e.id !== 'none' && setPreview({ kind: e.id as EffectKind, n: (preview?.n ?? 0) + 1 })}
+                    >
+                      <PixelIcon name={e.id} size={56} className="float" />
+                    </button>
                     <strong>{e.name}</strong>
-                  </div>
-                  <div className="shop-buttons">
                     {owned ? (
                       <button className="use" disabled={active} onClick={() => equipEffect(e.id)}>
                         {active ? 'Aktiv' : 'Benutzen'}
@@ -202,9 +212,9 @@ export default function ShopScreen({ onClose }: { onClose: () => void }) {
                       })
                     )}
                   </div>
-                </div>
-              )
-            })}
+                )
+              })}
+            </div>
           </>
         )}
       </div>
