@@ -1529,3 +1529,82 @@ h1 {
   text-align: center;
   padding: 0 12px;
 }
+
+/* Gedächtnis */
+.board.memory-board {
+  width: min(100vw, 560px, calc(100dvh - 330px)) !important;
+}
+
+.palette {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+  width: min(360px, 100%);
+}
+
+.palette-piece {
+  margin: 0 !important;
+  padding: 2px !important;
+  min-width: 0 !important;
+  aspect-ratio: 1;
+  display: flex !important;
+  align-items: center;
+  justify-content: center;
+  background: #2b3a4a !important;
+  border: 2px solid #000 !important;
+  box-shadow: none !important;
+}
+
+.palette-piece img {
+  width: 100%;
+  height: 100%;
+}
+
+.palette-piece.active {
+  background: #3f7fc4 !important;
+  outline: 2px solid #ffd54a;
+}
+
+.palette-piece.eraser {
+  grid-row: 1 / span 2;
+  grid-column: 7;
+  aspect-ratio: auto;
+  color: #ff8b8b;
+  font-size: 20px;
+}
+
+.blind-levels {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.blind-level {
+  flex-direction: column;
+  align-items: flex-start !important;
+  gap: 2px !important;
+  padding: 8px !important;
+}
+
+.blind-level strong {
+  font-size: 18px;
+  font-weight: normal;
+}
+
+.blind-level small {
+  font-size: 12px;
+  color: #a9b8c8;
+  line-height: 1.1;
+}
+
+.blind-best {
+  margin-top: auto;
+  font-size: 13px;
+  color: #ffd54a;
+}
+
+@media (max-height: 700px) {
+  .board.memory-board {
+    width: min(100vw, 560px, calc(100dvh - 395px)) !important;
+  }
+}

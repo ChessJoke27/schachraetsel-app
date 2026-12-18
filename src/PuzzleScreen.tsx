@@ -23,13 +23,37 @@ interface Props {
   onHome: () => void
   /** blind: Figuren verschwinden; mystery: die ziehende Figur erst erraten */
   variant?: 'blind' | 'mystery'
+  /** Blindrätsel: leicht = nur gegnerische Figuren verschwinden, 10 s merken; mittel = alle, 8 s; schwer = alle, 6 s */
+  blindLevel?: BlindLevel
   /** Zeitrennen: ein Fehler beendet das Rätsel, danach geht es sofort weiter */
   quick?: boolean
   headerRight?: React.ReactNode
 }
 
 const EMPTY_FEN = '8/8/8/8/8/8/8/8 w - - 0 1'
-const MEMORIZE_MS = 6000
+export type BlindLevel = 'easy' | 'medium' | 'hard'
+const MEMORIZE: Record<BlindLevel, number> = { easy: 10000, medium: 8000, hard: 6000 }
+
+/** Entfernt alle Figuren einer Farbe aus der Stellung (FEN). */
+function keepOnly(fen: string, color: 'w' | 'b') {
+  const [placement, ...rest] = fen.split(' ')
+  const rows = placement.split('/').map((row) => {
+    let out = ''
+    let empty = 0
+    for (const ch of row) {
+      const n = Number(ch)
+      const isPiece = Number.isNaN(n)
+      const keep = isPiece && (color === 'w' ? ch === ch.toUpperCase() : ch === ch.toLowerCase())
+      if (keep) {
+        if (empty) out += empty
+        empty = 0
+        out += ch
+      } else empty += isPiece ? 1 : n
+    }
+    return out + (empty ? empty : '')
+  })
+  return [rows.join('/'), ...rest].join(' ')
+}
 const PIECE_NAMES: Record<string, string> = { p: 'Bauer', n: 'Springer', b: 'Läufer', r: 'Turm', q: 'Dame', k: 'König' }
 const QUESTION_BG = `url("data:image/svg+xml,${encodeURIComponent(
   "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'><text x='5' y='8.2' font-size='8.5' font-family='monospace' font-weight='bold' text-anchor='middle' fill='#ffd54a' stroke='#000' stroke-width='0.5'>?</text></svg>",
@@ -39,7 +63,7 @@ function uci(m: { from: string; to: string; promotion?: string }) {
   return m.from + m.to + (m.promotion ?? '')
 }
 
-export default function PuzzleScreen({ puzzle, onResult, onNext, onHome, variant, quick, headerRight }: Props) {
+export default function PuzzleScreen({ puzzle, onResult, onNext, onHome, variant, quick, headerRight, blindLevel = 'hard' }: Props) {
   const game = useRef(new Chess(puzzle.fen))
   const [fen, setFen] = useState(puzzle.fen)
   const pieces = usePieces()
@@ -118,11 +142,11 @@ export default function PuzzleScreen({ puzzle, onResult, onNext, onHome, variant
           setStatus('playing')
           if (blind) t.push(window.setTimeout(() => setHidden(true), 1200))
         },
-        blind ? MEMORIZE_MS : quick ? 350 : 600,
+        blind ? MEMORIZE[blindLevel] : quick ? 350 : 600,
       ),
     )
     return () => t.forEach(clearTimeout)
-  }, [puzzle, applyMove, blind, quick])
+  }, [puzzle, applyMove, blind, quick, blindLevel])
 
   const tryMove = (from: Square, to: Square): boolean => {
     if (status !== 'playing' && status !== 'wrong') return false
@@ -270,7 +294,8 @@ export default function PuzzleScreen({ puzzle, onResult, onNext, onHome, variant
 
   const done = status === 'solved' || status === 'failed'
   let shownFen = fen
-  if (blind && hidden && !done && !peek) shownFen = EMPTY_FEN
+  const color = playerColor === 'white' ? 'w' : 'b'
+  if (blind && hidden && !done && !peek) shownFen = blindLevel === 'easy' ? keepOnly(fen, color) : EMPTY_FEN
   if (mystery && !guess) {
     const g = new Chess(fen)
     g.remove(mystery.square)
@@ -284,7 +309,6 @@ export default function PuzzleScreen({ puzzle, onResult, onNext, onHome, variant
       boxShadow: 'inset 0 0 0 3px #ffd54a',
     }
   }
-  const color = playerColor === 'white' ? 'w' : 'b'
 
   let playingText = `Du spielst ${playerColor === 'white' ? 'Weiß' : 'Schwarz'}. Finde den besten Zug!`
   if (mystery && !guess) playingText = 'Welche Figur steht auf dem ?-Feld? Sie macht den ersten Zug.'
@@ -318,7 +342,7 @@ export default function PuzzleScreen({ puzzle, onResult, onNext, onHome, variant
       </header>
 
       <div className={`status status-${status}`}>
-        {status === 'loading' && (blind ? <MemorizeBar /> : 'Gegner zieht …')}
+        {status === 'loading' && (blind ? <MemorizeBar ms={MEMORIZE[blindLevel]} /> : 'Gegner zieht …')}
         {status === 'playing' && playingText}
         {status === 'wrong' && (notice ?? 'Das war nicht der beste Zug. Versuch es nochmal!')}
         {status === 'solved' && 'Richtig! Rätsel gelöst 🎉'}
@@ -409,11 +433,11 @@ export default function PuzzleScreen({ puzzle, onResult, onNext, onHome, variant
   )
 }
 
-function MemorizeBar() {
+function MemorizeBar({ ms }: { ms: number }) {
   return (
     <span className="memorize">
       Merk dir die Stellung!
-      <span className="memorize-bar" style={{ animationDuration: `${MEMORIZE_MS}ms` }} />
+      <span className="memorize-bar" style={{ animationDuration: `${ms}ms` }} />
     </span>
   )
 }

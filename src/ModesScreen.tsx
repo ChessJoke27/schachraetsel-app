@@ -9,6 +9,8 @@ import { getBest, saveBest, type GrantFn, type ModeGrant, type ModeId } from './
 import { usePieces } from './pieces'
 import { BOARDS, useInventory } from './inventory'
 import type { Reward } from './stats'
+import { MemoryMenu, Rebuild, WhereQuiz, type MemoryChoice } from './MemoryModes'
+import type { BlindLevel } from './PuzzleScreen'
 
 interface Common {
   rating: number
@@ -16,18 +18,29 @@ interface Common {
   onExit: () => void
 }
 
+type MenuId = ModeId | 'memory'
 const MODES: { id: ModeId; icon: string; name: string; text: string; best: string }[] = [
   { id: 'rush', icon: '⏱️', name: 'Zeitrennen', text: '3 Minuten, 3 Leben. Die Rätsel werden immer schwerer.', best: 'gelöst' },
-  { id: 'blind', icon: '🙈', name: 'Blindrätsel', text: 'Merk dir die Stellung, dann verschwinden die Figuren.', best: 'in Serie' },
+  { id: 'rebuild', icon: '🧠', name: 'Gedächtnis', text: 'Blindrätsel, Stellungen nachbauen und mehr.', best: 'Level' },
   { id: 'mystery', icon: '❓', name: 'Geheime Figur', text: 'Errate erst die versteckte Figur, dann löse das Rätsel.', best: 'in Serie' },
   { id: 'elo', icon: '🎯', name: 'Elo raten', text: 'Schätze, wie schwer ein Rätsel ist. 5 Runden.', best: 'Punkte' },
 ]
 
 export default function ModesScreen({ rating, grant, onClose }: { rating: number; grant: GrantFn; onClose: () => void }) {
-  const [mode, setMode] = useState<ModeId | null>(null)
+  const [mode, setMode] = useState<MenuId | null>(null)
+  const [memory, setMemory] = useState<MemoryChoice | null>(null)
   const [run, setRun] = useState(0)
   const exit = () => setMode(null)
   const again = () => setRun((n) => n + 1)
+
+  if (mode === 'memory') {
+    const back = () => setMemory(null)
+    if (memory?.kind === 'blind')
+      return <PuzzleLoop key={memory.level} mode="blind" level={memory.level} rating={rating} grant={grant} onExit={back} />
+    if (memory?.kind === 'rebuild') return <Rebuild grant={grant} onExit={back} />
+    if (memory?.kind === 'where') return <WhereQuiz key={run} grant={grant} onExit={back} onAgain={again} />
+    return <MemoryMenu onPick={setMemory} onExit={exit} />
+  }
 
   if (mode === 'rush') return <Rush key={run} rating={rating} grant={grant} onExit={exit} onAgain={again} />
   if (mode === 'blind' || mode === 'mystery') return <PuzzleLoop key={mode} mode={mode} rating={rating} grant={grant} onExit={exit} />
@@ -46,7 +59,7 @@ export default function ModesScreen({ rating, grant, onClose }: { rating: number
       </div>
       <div className="mode-list">
         {MODES.map((m) => (
-          <button key={m.id} className="mode-card" onClick={() => setMode(m.id)}>
+          <button key={m.id} className="mode-card" onClick={() => setMode(m.id === 'rebuild' ? 'memory' : m.id)}>
             <span className="mode-icon">{m.icon}</span>
             <span className="mode-text">
               <strong>{m.name}</strong>
@@ -54,7 +67,7 @@ export default function ModesScreen({ rating, grant, onClose }: { rating: number
             </span>
             <span className="mode-best">
               <b>{getBest(m.id)}</b>
-              <small>Rekord</small>
+              <small>{m.id === 'rebuild' ? 'Level' : 'Rekord'}</small>
             </span>
           </button>
         ))}
@@ -214,26 +227,28 @@ function Rush({ rating, grant, onExit, onAgain }: Common & { onAgain: () => void
 
 // ---------------- Blindrätsel und Geheime Figur ----------------
 
-function PuzzleLoop({ mode, rating, grant, onExit }: Common & { mode: 'blind' | 'mystery' }) {
+function PuzzleLoop({ mode, level = 'hard', rating, grant, onExit }: Common & { mode: 'blind' | 'mystery'; level?: BlindLevel }) {
   const [current, setCurrent] = useState<{ p: Puzzle; n: number } | null>(null)
   const puzzle = current?.p
   const [streak, setStreak] = useState(0)
-  const [best, setBest] = useState(() => getBest(mode))
+  const key: ModeId = mode === 'blind' ? `blind-${level}` : mode
+  const [best, setBest] = useState(() => getBest(key))
   const seen = useRef(new Set<string>())
 
   const next = useCallback(() => {
-    const target = mode === 'blind' ? Math.max(400, rating - 300) : rating
+    const drop = { easy: 500, medium: 400, hard: 200 }[level]
+    const target = mode === 'blind' ? Math.max(400, rating - drop) : rating
     randomPuzzle(target, seen.current).then((p) => {
       seen.current.add(p.id)
       setCurrent((old) => ({ p, n: (old?.n ?? 0) + 1 }))
     })
-  }, [mode, rating])
+  }, [mode, rating, level])
   useEffect(next, [next])
 
   const onResult = (won: boolean): Reward => {
     const s = won ? streak + 1 : 0
     setStreak(s)
-    if (saveBest(mode, s)) setBest(s)
+    if (saveBest(key, s)) setBest(s)
     const r = puzzle!.rating
     const factor = mode === 'blind' ? 1.5 : 1
     const g = won
@@ -248,6 +263,7 @@ function PuzzleLoop({ mode, rating, grant, onExit }: Common & { mode: 'blind' | 
       key={current!.n}
       puzzle={puzzle}
       variant={mode}
+      blindLevel={level}
       onResult={onResult}
       onNext={next}
       onHome={onExit}

@@ -1,5 +1,5 @@
 // Spielmodi: Bestwerte, gespeichert auf dem Gerät.
-export type ModeId = 'rush' | 'blind' | 'mystery' | 'elo'
+export type ModeId = 'rush' | 'blind' | 'mystery' | 'elo' | 'rebuild' | 'where' | 'blind-easy' | 'blind-medium' | 'blind-hard'
 
 const KEY = 'schachraetsel.modes.v1'
 
