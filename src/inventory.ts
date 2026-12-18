@@ -216,3 +216,10 @@ export function grantPuzzleReward(won: boolean, puzzleRating: number, streak: nu
   update((s) => ({ ...s, coins: s.coins + coins, xpBoostLeft: Math.max(0, s.xpBoostLeft - 1) }))
   return coins
 }
+
+/** Münzen aus Spielmodi (Münzmagnet zählt mit). Gibt die tatsächliche Menge zurück. */
+export function addCoins(base: number): number {
+  const coins = Math.round(base * (1 + state.skills.coinMagnet * 0.1))
+  if (coins > 0) update((s) => ({ ...s, coins: s.coins + coins }))
+  return coins
+}

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { loadIndex, randomPuzzle, type Puzzle } from './puzzles'
-import { loadStats, recordResult, type Stats } from './stats'
+import { addXp, loadStats, recordResult, type Stats } from './stats'
 import { levelFor, rankProgress } from './progression'
 import RankBadge from './RankBadge'
 import PixelIcon from './PixelIcon'
@@ -11,11 +11,12 @@ import ProfileScreen from './ProfileScreen'
 import PuzzleScreen from './PuzzleScreen'
 import ShopScreen from './ShopScreen'
 import SettingsScreen from './SettingsScreen'
+import ModesScreen from './ModesScreen'
 import LeaderboardScreen from './LeaderboardScreen'
 import { onlineEnabled, recordDay, syncPlayer } from './online'
 import { setBackgroundTier } from './bgTier'
 import { rankFor } from './progression'
-import { consume, getInventory, grantPuzzleReward, useInventory, xpMultiplier } from './inventory'
+import { addCoins, consume, getInventory, grantPuzzleReward, useInventory, xpMultiplier } from './inventory'
 
 export default function App() {
   const [stats, setStats] = useState<Stats>(loadStats)
@@ -26,7 +27,7 @@ export default function App() {
   const [settings, setSettings] = useState(false)
   const [profile, setProfile] = useState<Profile | null>(loadProfile)
   const inv = useInventory()
-  const [view, setView] = useState<'home' | 'profile' | 'editProfile' | 'leaderboard' | 'settings'>('home')
+  const [view, setView] = useState<'home' | 'profile' | 'editProfile' | 'leaderboard' | 'settings' | 'modes'>('home')
 
   useEffect(() => {
     setBackgroundTier(rankFor(stats.rating).tier.id)
@@ -66,6 +67,18 @@ export default function App() {
     [puzzle, stats],
   )
 
+  // XP und Münzen aus Spielmodi (ohne Rating)
+  const grantMode = useCallback(
+    (xp: number, coins: number, puzzleId?: string) => {
+      const gained = Math.round(xp * xpMultiplier())
+      const { stats: next, levelUp } = addXp(stats, gained, puzzleId)
+      const c = addCoins(coins) + (levelUp ? addCoins(50) : 0)
+      setStats(next)
+      return { xp: gained, coins: c, levelUp }
+    },
+    [stats],
+  )
+
   if (puzzle) {
     return <PuzzleScreen key={puzzle.id} puzzle={puzzle} onResult={onResult} onNext={nextPuzzle} onHome={() => setPuzzle(null)} />
   }
@@ -80,6 +93,7 @@ export default function App() {
   if (!profile) return <ProfileEditor initial={null} onSave={storeProfile} />
   if (view === 'editProfile')
     return <ProfileEditor initial={profile} onSave={storeProfile} onCancel={() => setView('profile')} />
+  if (view === 'modes') return <ModesScreen rating={stats.rating} grant={grantMode} onClose={() => setView('home')} />
   if (view === 'settings') return <SettingsScreen onClose={() => setView('home')} />
   if (view === 'leaderboard') return <LeaderboardScreen onClose={() => setView('home')} />
   if (view === 'profile')
@@ -152,9 +166,14 @@ export default function App() {
       </div>
 
 
-      <button className="primary" disabled={total === null || loading} onClick={nextPuzzle}>
-        {loading ? 'Lade …' : 'Rätsel starten'}
-      </button>
+      <div className="home-row">
+        <button className="primary start-button" disabled={total === null || loading} onClick={nextPuzzle}>
+          {loading ? 'Lade …' : 'Rätsel starten'}
+        </button>
+        <button className="primary modes-button" disabled={total === null} onClick={() => setView('modes')}>
+          🎮 Modi
+        </button>
+      </div>
       <button className="secondary" onClick={() => setView('leaderboard')}>
         🏆 Bestenliste und Freunde
       </button>
@@ -167,7 +186,7 @@ export default function App() {
         </button>
       </div>
 
-      <p className="version">Version 1.7</p>
+      <p className="version">Version 1.8</p>
     </main>
   )
 }

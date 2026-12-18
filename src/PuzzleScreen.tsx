@@ -2,13 +2,14 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Chess, type Square } from 'chess.js'
 import { Chessboard } from 'react-chessboard'
 import { usePieces } from './pieces'
+import { pieceUrl, usePieceSet } from './settings'
 import type { Puzzle } from './puzzles'
 import { themeNames } from './themes'
 import PixelIcon from './PixelIcon'
 import AnalysisScreen from './AnalysisScreen'
 import Celebration, { type CelebrationEvent } from './Celebration'
 import Effects, { type EffectKind } from './Effects'
-import { BOARDS, consume, freeHintsLeft, spendHint, useInventory } from './inventory'
+import { BOARDS, addCoins, consume, freeHintsLeft, spendHint, useInventory } from './inventory'
 import type { Reward } from './stats'
 import { speedTimings, usePrefs } from './prefs'
 
@@ -20,13 +21,25 @@ interface Props {
   onResult: (won: boolean) => Reward | null
   onNext: () => void
   onHome: () => void
+  /** blind: Figuren verschwinden; mystery: die ziehende Figur erst erraten */
+  variant?: 'blind' | 'mystery'
+  /** Zeitrennen: ein Fehler beendet das Rätsel, danach geht es sofort weiter */
+  quick?: boolean
+  headerRight?: React.ReactNode
 }
+
+const EMPTY_FEN = '8/8/8/8/8/8/8/8 w - - 0 1'
+const MEMORIZE_MS = 6000
+const PIECE_NAMES: Record<string, string> = { p: 'Bauer', n: 'Springer', b: 'Läufer', r: 'Turm', q: 'Dame', k: 'König' }
+const QUESTION_BG = `url("data:image/svg+xml,${encodeURIComponent(
+  "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'><text x='5' y='8.2' font-size='8.5' font-family='monospace' font-weight='bold' text-anchor='middle' fill='#ffd54a' stroke='#000' stroke-width='0.5'>?</text></svg>",
+)}")`
 
 function uci(m: { from: string; to: string; promotion?: string }) {
   return m.from + m.to + (m.promotion ?? '')
 }
 
-export default function PuzzleScreen({ puzzle, onResult, onNext, onHome }: Props) {
+export default function PuzzleScreen({ puzzle, onResult, onNext, onHome, variant, quick, headerRight }: Props) {
   const game = useRef(new Chess(puzzle.fen))
   const [fen, setFen] = useState(puzzle.fen)
   const pieces = usePieces()
@@ -51,6 +64,20 @@ export default function PuzzleScreen({ puzzle, onResult, onNext, onHome }: Props
   const timing = speedTimings(prefs.moveSpeed)
   const [offerStep, setOfferStep] = useState(-1)
   const [offerDeclined, setOfferDeclined] = useState(false)
+  const blind = variant === 'blind'
+  const [hidden, setHidden] = useState(false)
+  const [peek, setPeek] = useState(false)
+  const [lastSan, setLastSan] = useState<string | null>(null)
+  const pieceSet = usePieceSet()
+  // Geheime Figur: die Figur, die den ersten Lösungszug macht
+  const mystery = useMemo(() => {
+    if (variant !== 'mystery') return null
+    const g = new Chess(puzzle.fen)
+    g.move({ from: puzzle.moves[0].slice(0, 2), to: puzzle.moves[0].slice(2, 4), promotion: puzzle.moves[0][4] })
+    const sq = puzzle.moves[1].slice(0, 2) as Square
+    return { square: sq, type: g.get(sq)!.type }
+  }, [variant, puzzle])
+  const [guess, setGuess] = useState<string | null>(null)
 
   // Spieler spielt die Farbe, die NACH dem ersten (gegnerischen) Zug am Zug ist.
   const playerColor = useMemo(() => (new Chess(puzzle.fen).turn() === 'w' ? 'black' : 'white'), [puzzle.fen])
@@ -63,6 +90,7 @@ export default function PuzzleScreen({ puzzle, onResult, onNext, onHome }: Props
     const m = game.current.move({ from: move.slice(0, 2), to: move.slice(2, 4), promotion: move[4] })
     setFen(game.current.fen())
     setLastMove([m.from, m.to])
+    setLastSan(m.san)
   }, [])
 
   const report = useCallback(
@@ -83,17 +111,22 @@ export default function PuzzleScreen({ puzzle, onResult, onNext, onHome }: Props
   useEffect(() => {
     const t = timers.current
     t.push(
-      window.setTimeout(() => {
-        applyMove(puzzle.moves[0])
-        setStep(1)
-        setStatus('playing')
-      }, 600),
+      window.setTimeout(
+        () => {
+          applyMove(puzzle.moves[0])
+          setStep(1)
+          setStatus('playing')
+          if (blind) t.push(window.setTimeout(() => setHidden(true), 1200))
+        },
+        blind ? MEMORIZE_MS : quick ? 350 : 600,
+      ),
     )
     return () => t.forEach(clearTimeout)
-  }, [puzzle, applyMove])
+  }, [puzzle, applyMove, blind, quick])
 
   const tryMove = (from: Square, to: Square): boolean => {
     if (status !== 'playing' && status !== 'wrong') return false
+    if (mystery && !guess) return false
     const expected = puzzle.moves[step]
     const piece = game.current.get(from)
     const isPromotion = piece?.type === 'p' && (to[1] === '8' || to[1] === '1')
@@ -116,6 +149,12 @@ export default function PuzzleScreen({ puzzle, onResult, onNext, onHome }: Props
       setWrongSquare(to)
       setStatus('wrong')
       setHintSquare(null)
+      if (quick) {
+        report(false)
+        setStatus('failed')
+        later(onNext, 900)
+        return false
+      }
       if (!resultSent.current && !secondChanceUsed.current && consume('secondChance')) {
         secondChanceUsed.current = true
         setSecondChanceShown(true)
@@ -135,7 +174,8 @@ export default function PuzzleScreen({ puzzle, onResult, onNext, onHome }: Props
       const won = !resultSent.current
       setStatus(won ? 'solved' : 'failed')
       report(true)
-      if (won && inv.effect !== 'none') setEffectPlay((n) => n + 1)
+      if (won && inv.effect !== 'none' && !quick) setEffectPlay((n) => n + 1)
+      if (quick) later(onNext, 500)
       return true
     }
     setStatus('playing')
@@ -153,7 +193,7 @@ export default function PuzzleScreen({ puzzle, onResult, onNext, onHome }: Props
   }
 
   // Nach einer Weile Nachdenken einen Hinweis anbieten (in den Einstellungen abschaltbar)
-  const canOffer = prefs.hintOffer && !offerDeclined && !hintSquare && hintsAvailable > 0 && (status === 'playing' || status === 'wrong')
+  const canOffer = !quick && !(mystery && !guess) && prefs.hintOffer && !offerDeclined && !hintSquare && hintsAvailable > 0 && (status === 'playing' || status === 'wrong')
   useEffect(() => {
     if (!canOffer) return
     const t = window.setTimeout(() => setOfferStep(step), prefs.hintDelay * 1000)
@@ -167,6 +207,21 @@ export default function PuzzleScreen({ puzzle, onResult, onNext, onHome }: Props
     const t = window.setTimeout(onNext, 2200)
     return () => window.clearTimeout(t)
   }, [prefs.autoNext, solvedNow, onNext])
+
+  const peekPieces = () => {
+    if (peek || !spendHint()) return
+    setPeek(true)
+    later(() => setPeek(false), 2000)
+  }
+
+  const makeGuess = (type: string) => {
+    if (!mystery || guess) return
+    setGuess(type)
+    if (type === mystery.type) {
+      const c = addCoins(5)
+      setNotice(`Richtig: ${PIECE_NAMES[mystery.type]}! +${c} Münzen. Jetzt lösen!`)
+    } else setNotice(`Leider falsch: ${PIECE_NAMES[mystery.type]}. Jetzt lösen!`)
+  }
 
   const showSolution = () => {
     report(false)
@@ -184,6 +239,7 @@ export default function PuzzleScreen({ puzzle, onResult, onNext, onHome }: Props
 
   const onSquareClick = (square: Square) => {
     if (status !== 'playing' && status !== 'wrong') return
+    if (mystery && !guess) return
     const piece = game.current.get(square)
     const ownPiece = piece && piece.color === game.current.turn()
     if (selected && !ownPiece) {
@@ -201,7 +257,7 @@ export default function PuzzleScreen({ puzzle, onResult, onNext, onHome }: Props
   }
   if (selected) {
     squareStyles[selected] = { background: 'rgba(80, 160, 255, 0.55)' }
-    for (const m of prefs.showMoves ? new Chess(fen).moves({ square: selected, verbose: true }) : []) {
+    for (const m of prefs.showMoves && !blind ? new Chess(fen).moves({ square: selected, verbose: true }) : []) {
       squareStyles[m.to] = {
         ...squareStyles[m.to],
         backgroundImage: 'radial-gradient(circle, rgba(30,42,58,0.45) 22%, transparent 24%)',
@@ -213,8 +269,28 @@ export default function PuzzleScreen({ puzzle, onResult, onNext, onHome }: Props
   if (wrongSquare) squareStyles[wrongSquare] = { background: 'rgba(230, 70, 70, 0.6)' }
 
   const done = status === 'solved' || status === 'failed'
+  let shownFen = fen
+  if (blind && hidden && !done && !peek) shownFen = EMPTY_FEN
+  if (mystery && !guess) {
+    const g = new Chess(fen)
+    g.remove(mystery.square)
+    shownFen = g.fen()
+    squareStyles[mystery.square] = {
+      ...squareStyles[mystery.square],
+      backgroundImage: QUESTION_BG,
+      backgroundSize: '85%',
+      backgroundRepeat: 'no-repeat',
+      backgroundPosition: 'center',
+      boxShadow: 'inset 0 0 0 3px #ffd54a',
+    }
+  }
+  const color = playerColor === 'white' ? 'w' : 'b'
+
+  let playingText = `Du spielst ${playerColor === 'white' ? 'Weiß' : 'Schwarz'}. Finde den besten Zug!`
+  if (mystery && !guess) playingText = 'Welche Figur steht auf dem ?-Feld? Sie macht den ersten Zug.'
+  else if (mystery && step === 1 && notice) playingText = notice
+  else if (blind && hidden) playingText = `Gegner: ${lastSan}. Dein Zug, aus dem Kopf!`
   const themes = themeNames(puzzle.themes)
-  const sideText = playerColor === 'white' ? 'Weiß' : 'Schwarz'
 
   if (analysis) return <AnalysisScreen puzzle={puzzle} onClose={() => setAnalysis(false)} />
 
@@ -238,12 +314,12 @@ export default function PuzzleScreen({ puzzle, onResult, onNext, onHome }: Props
         <button className="link" onClick={onHome}>
           ‹ Zurück
         </button>
-        <span className="muted">Rätsel-Rating {done ? puzzle.rating : '?'}</span>
+        {headerRight ?? <span className="muted">Rätsel-Rating {done ? puzzle.rating : '?'}</span>}
       </header>
 
       <div className={`status status-${status}`}>
-        {status === 'loading' && 'Gegner zieht …'}
-        {status === 'playing' && `Du spielst ${sideText}. Finde den besten Zug!`}
+        {status === 'loading' && (blind ? <MemorizeBar /> : 'Gegner zieht …')}
+        {status === 'playing' && playingText}
         {status === 'wrong' && (notice ?? 'Das war nicht der beste Zug. Versuch es nochmal!')}
         {status === 'solved' && 'Richtig! Rätsel gelöst 🎉'}
         {status === 'failed' && 'Rätsel beendet. Zählt als nicht gelöst.'}
@@ -253,7 +329,7 @@ export default function PuzzleScreen({ puzzle, onResult, onNext, onHome }: Props
         <Chessboard
           options={{
             id: 'puzzle',
-            position: fen,
+            position: shownFen,
             pieces,
             boardOrientation: playerColor,
             squareStyles,
@@ -273,10 +349,12 @@ export default function PuzzleScreen({ puzzle, onResult, onNext, onHome }: Props
 
       {done && reward && (
         <div className="reward">
-          <span className={reward.delta >= 0 ? 'up' : 'down'}>
-            Rating {reward.delta >= 0 ? '+' : ''}
-            {reward.delta}
-          </span>
+          {!reward.unrated && (
+            <span className={reward.delta >= 0 ? 'up' : 'down'}>
+              Rating {reward.delta >= 0 ? '+' : ''}
+              {reward.delta}
+            </span>
+          )}
           <span className="xp">
             +{reward.xp} XP{reward.boosted ? ' ⚗️' : ''}
           </span>
@@ -290,7 +368,15 @@ export default function PuzzleScreen({ puzzle, onResult, onNext, onHome }: Props
       {done && themes.length > 0 && <div className="themes-list">{themes.join(' · ')}</div>}
 
       <div className="actions">
-        {done ? (
+        {quick ? null : mystery && !guess && status === 'playing' ? (
+          <div className="guess-row">
+            {['p', 'n', 'b', 'r', 'q', 'k'].map((t) => (
+              <button key={t} className="guess-piece" onClick={() => makeGuess(t)} aria-label={PIECE_NAMES[t]}>
+                <img src={pieceUrl(pieceSet, color + t.toUpperCase())} alt="" />
+              </button>
+            ))}
+          </div>
+        ) : done ? (
           <div className="done-actions">
             <button className="secondary" onClick={() => setAnalysis(true)}>
               Analyse
@@ -301,18 +387,33 @@ export default function PuzzleScreen({ puzzle, onResult, onNext, onHome }: Props
           </div>
         ) : (
           <div className="puzzle-tools">
-            <button className="tool" onClick={takeHint} disabled={status === 'loading' || !!hintSquare || hintsAvailable < 1}>
-              <PixelIcon name="hint" size={18} /> Hinweis ({hintsAvailable})
-            </button>
+            {blind ? (
+              <button className="tool" onClick={peekPieces} disabled={!hidden || peek || hintsAvailable < 1}>
+                👁 Spicken ({hintsAvailable})
+              </button>
+            ) : (
+              <button className="tool" onClick={takeHint} disabled={status === 'loading' || !!hintSquare || hintsAvailable < 1}>
+                <PixelIcon name="hint" size={18} /> Hinweis ({hintsAvailable})
+              </button>
+            )}
             <button className="tool" onClick={showSolution} disabled={status === 'loading'}>
               Lösung zeigen
             </button>
           </div>
         )}
-        {!done && inv.items.secondChance > 0 && !secondChanceShown && (
+        {!done && !quick && inv.items.secondChance > 0 && !secondChanceShown && (
           <div className="badge-line">🛡️ Zweite Chance bereit ({inv.items.secondChance})</div>
         )}
       </div>
     </div>
+  )
+}
+
+function MemorizeBar() {
+  return (
+    <span className="memorize">
+      Merk dir die Stellung!
+      <span className="memorize-bar" style={{ animationDuration: `${MEMORIZE_MS}ms` }} />
+    </span>
   )
 }

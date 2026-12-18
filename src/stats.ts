@@ -22,6 +22,8 @@ export interface Reward {
   coins: number
   shieldUsed: boolean
   boosted: boolean
+  /** Spielmodus ohne Rating-Änderung */
+  unrated?: boolean
 }
 
 export interface ResultOptions {
@@ -102,4 +104,13 @@ export function recordResult(
       boosted: opts.xpMultiplier >= 2,
     },
   }
+}
+
+/** XP aus Spielmodi (ohne Rating-Änderung). */
+export function addXp(s: Stats, xp: number, puzzleId?: string): { stats: Stats; levelUp: number | null } {
+  const oldLevel = levelFor(s.xp).level
+  const stats: Stats = { ...s, xp: s.xp + xp, recent: puzzleId ? [puzzleId, ...s.recent].slice(0, 500) : s.recent }
+  saveStats(stats)
+  const newLevel = levelFor(stats.xp).level
+  return { stats, levelUp: newLevel > oldLevel ? newLevel : null }
 }
