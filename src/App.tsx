@@ -186,7 +186,7 @@ export default function App() {
         </button>
       </div>
 
-      <p className="version">Version 1.9</p>
+      <p className="version">Version 2.0</p>
     </main>
   )
 }

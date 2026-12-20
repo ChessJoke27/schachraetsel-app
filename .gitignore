@@ -26,3 +26,6 @@ dist-ssr
 # wird beim Build aus der Lichess-Datenbank erzeugt
 public/puzzles/
 .cache/
+
+# wird beim Build aus der Lichess-Partiendatenbank erzeugt
+public/games/

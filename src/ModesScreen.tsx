@@ -1,13 +1,10 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Chess } from 'chess.js'
-import { Chessboard } from 'react-chessboard'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import PuzzleScreen from './PuzzleScreen'
 import Celebration from './Celebration'
 import PixelIcon from './PixelIcon'
 import { randomPuzzle, type Puzzle } from './puzzles'
 import { getBest, saveBest, type GrantFn, type ModeGrant, type ModeId } from './modes'
-import { usePieces } from './pieces'
-import { BOARDS, useInventory } from './inventory'
+import GuessElo from './GuessElo'
 import type { Reward } from './stats'
 import { MemoryMenu, Rebuild, WhereQuiz, type MemoryChoice } from './MemoryModes'
 import type { BlindLevel } from './PuzzleScreen'
@@ -23,7 +20,7 @@ const MODES: { id: ModeId; icon: string; name: string; text: string; best: strin
   { id: 'rush', icon: '⏱️', name: 'Zeitrennen', text: '3 Minuten, 3 Leben. Die Rätsel werden immer schwerer.', best: 'gelöst' },
   { id: 'rebuild', icon: '🧠', name: 'Gedächtnis', text: 'Blindrätsel, Stellungen nachbauen und mehr.', best: 'Level' },
   { id: 'mystery', icon: '❓', name: 'Geheime Figur', text: 'Errate erst die versteckte Figur, dann löse das Rätsel.', best: 'in Serie' },
-  { id: 'elo', icon: '🎯', name: 'Elo raten', text: 'Schätze, wie schwer ein Rätsel ist. 5 Runden.', best: 'Punkte' },
+  { id: 'guess', icon: '🎯', name: 'Elo raten', text: 'Schau eine echte Partie und schätze den Elo-Schnitt beider Spieler.', best: 'Punkte' },
 ]
 
 export default function ModesScreen({ rating, grant, onClose }: { rating: number; grant: GrantFn; onClose: () => void }) {
@@ -44,7 +41,7 @@ export default function ModesScreen({ rating, grant, onClose }: { rating: number
 
   if (mode === 'rush') return <Rush key={run} rating={rating} grant={grant} onExit={exit} onAgain={again} />
   if (mode === 'blind' || mode === 'mystery') return <PuzzleLoop key={mode} mode={mode} rating={rating} grant={grant} onExit={exit} />
-  if (mode === 'elo') return <EloGuess key={run} rating={rating} grant={grant} onExit={exit} onAgain={again} />
+  if (mode === 'guess') return <GuessElo key={run} grant={grant} onExit={exit} onAgain={again} />
 
   return (
     <div className="puzzle shop">
@@ -274,137 +271,5 @@ function PuzzleLoop({ mode, level = 'hard', rating, grant, onExit }: Common & { 
         </span>
       }
     />
-  )
-}
-
-// ---------------- Elo raten ----------------
-
-const ROUNDS = 5
-
-function EloGuess({ grant, onExit, onAgain }: Common & { onAgain: () => void }) {
-  const [round, setRound] = useState(0)
-  const [puzzle, setPuzzle] = useState<Puzzle | null>(null)
-  const [guess, setGuess] = useState(1200)
-  const [revealed, setRevealed] = useState(false)
-  const [total, setTotal] = useState(0)
-  const [fen, setFen] = useState<string | null>(null)
-  const [result, setResult] = useState<{ g: ModeGrant; record: boolean } | null>(null)
-  const pieces = usePieces()
-  const inv = useInventory()
-  const board = BOARDS.find((b) => b.id === inv.board) ?? BOARDS[0]
-  const timers = useRef<number[]>([])
-
-  useEffect(() => {
-    let alive = true
-    randomPuzzle(400 + Math.random() * 2200).then((p) => {
-      if (!alive) return
-      const g = new Chess(p.fen)
-      g.move({ from: p.moves[0].slice(0, 2), to: p.moves[0].slice(2, 4), promotion: p.moves[0][4] })
-      setPuzzle(p)
-      setFen(g.fen())
-    })
-    const t = timers.current
-    return () => {
-      alive = false
-      t.forEach(clearTimeout)
-    }
-  }, [round])
-
-  const orientation = useMemo(() => (puzzle && new Chess(puzzle.fen).turn() === 'w' ? 'black' : 'white'), [puzzle])
-  const diff = puzzle ? Math.abs(guess - puzzle.rating) : 0
-  const points = Math.max(0, Math.round(100 - diff / 5))
-
-  const reveal = () => {
-    if (!puzzle || revealed) return
-    setRevealed(true)
-    setTotal((t) => t + points)
-    // Lösung vorspielen
-    const g = new Chess(puzzle.fen)
-    puzzle.moves.forEach((m, i) => {
-      if (i === 0) {
-        g.move({ from: m.slice(0, 2), to: m.slice(2, 4), promotion: m[4] })
-        return
-      }
-      timers.current.push(
-        window.setTimeout(() => {
-          g.move({ from: m.slice(0, 2), to: m.slice(2, 4), promotion: m[4] })
-          setFen(g.fen())
-        }, 500 + i * 800),
-      )
-    })
-  }
-
-  const nextRound = () => {
-    if (round + 1 >= ROUNDS) {
-      const record = saveBest('elo', total)
-      setResult({ g: grant(Math.round(total / 4), Math.round(total / 10)), record })
-      return
-    }
-    setPuzzle(null)
-    setFen(null)
-    setRevealed(false)
-    setGuess(1200)
-    setRound(round + 1)
-  }
-
-  if (result)
-    return <EndScreen title="Elo raten" score={total} unit={`von ${ROUNDS * 100} Punkten`} record={result.record} best={getBest('elo')} g={result.g} onAgain={onAgain} onExit={onExit} />
-  if (!puzzle || !fen) return <Loading onExit={onExit} />
-
-  const verdict = diff <= 100 ? 'Volltreffer! 🎯' : diff <= 250 ? 'Nah dran!' : diff <= 450 ? 'Geht so.' : 'Weit daneben.'
-  return (
-    <div className="puzzle">
-      <header className="puzzle-top">
-        <button className="link" onClick={onExit}>
-          ‹ Zurück
-        </button>
-        <span className="mode-hud">
-          <span>
-            Runde {round + 1}/{ROUNDS}
-          </span>
-          <span>{total} P</span>
-        </span>
-      </header>
-      <div className={`status ${revealed ? 'status-solved' : ''}`}>
-        {revealed ? `${verdict} Echt: ${puzzle.rating} · +${points} P` : `Wie schwer ist das Rätsel? ${orientation === 'white' ? 'Weiß' : 'Schwarz'} am Zug.`}
-      </div>
-      <div className="board">
-        <Chessboard
-          options={{
-            id: 'elo',
-            position: fen,
-            pieces,
-            boardOrientation: orientation ?? 'white',
-            allowDragging: false,
-            darkSquareStyle: { backgroundColor: board.dark },
-            lightSquareStyle: { backgroundColor: board.light },
-          }}
-        />
-      </div>
-      <div className="elo-guess">
-        <div className="elo-value">{guess}</div>
-        <input
-          type="range"
-          min={400}
-          max={2800}
-          step={25}
-          value={guess}
-          disabled={revealed}
-          onChange={(e) => setGuess(Number(e.target.value))}
-          aria-label="Geschätzte Elo"
-        />
-      </div>
-      <div className="actions">
-        {revealed ? (
-          <button className="primary" onClick={nextRound}>
-            {round + 1 >= ROUNDS ? 'Ergebnis' : 'Nächste Runde'}
-          </button>
-        ) : (
-          <button className="primary" onClick={reveal}>
-            Schätzen
-          </button>
-        )}
-      </div>
-    </div>
   )
 }
