@@ -2,12 +2,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Chess } from 'chess.js'
 import { Chessboard } from 'react-chessboard'
+import Celebration from './Celebration'
+import GrantLine from './GrantLine'
 import PixelIcon from './PixelIcon'
+import { useBoardOptions } from './boardOptions'
 import { randomPuzzle } from './puzzles'
-import { getBest, saveBest, type GrantFn } from './modes'
-import { usePieces } from './pieces'
+import { getBest, saveBest, type GrantFn, type ModeGrant } from './modes'
 import { pieceUrl, usePieceSet } from './settings'
-import { BOARDS, useInventory } from './inventory'
 import type { BlindLevel } from './PuzzleScreen'
 
 type PieceMap = Record<string, string> // Feld -> z. B. "wN"
@@ -56,8 +57,25 @@ function toFen(map: PieceMap): string {
   return rows.join('/') + ' w - - 0 1'
 }
 
-/** Eine echte Stellung aus der Rätseldatenbank (nach dem ersten Zug). */
-async function randomPosition(): Promise<{ map: PieceMap; white: boolean }> {
+interface Position {
+  map: PieceMap
+  white: boolean
+}
+
+/** Eine echte Stellung aus der Rätseldatenbank (nach dem ersten Zug) mit mindestens so vielen Figuren. */
+async function randomPosition(minPieces: number): Promise<Position> {
+  let best: Position | null = null
+  for (let i = 0; i < 12; i++) {
+    const pos = await loadPosition()
+    if (!best || pieceCount(pos) > pieceCount(best)) best = pos
+    if (pieceCount(best) >= minPieces) break
+  }
+  return best!
+}
+
+const pieceCount = (p: Position) => Object.keys(p.map).length
+
+async function loadPosition(): Promise<Position> {
   const p = await randomPuzzle(500 + Math.random() * 2000)
   const g = new Chess(p.fen)
   g.move({ from: p.moves[0].slice(0, 2), to: p.moves[0].slice(2, 4), promotion: p.moves[0][4] })
@@ -84,22 +102,18 @@ function Board({
   styles?: Record<string, React.CSSProperties>
   onSquare?: (sq: string) => void
 }) {
-  const pieces = usePieces()
-  const inv = useInventory()
-  const board = BOARDS.find((b) => b.id === inv.board) ?? BOARDS[0]
+  const boardOptions = useBoardOptions()
   return (
     <div className="board memory-board">
       <Chessboard
         options={{
           id: 'memory',
           position: toFen(map),
-          pieces,
+          ...boardOptions,
           boardOrientation: white ? 'white' : 'black',
           allowDragging: false,
           animationDurationInMs: 0,
           squareStyles: styles,
-          darkSquareStyle: { backgroundColor: board.dark },
-          lightSquareStyle: { backgroundColor: board.light },
           onSquareClick: ({ square }) => onSquare?.(square),
         }}
       />
@@ -118,7 +132,7 @@ function Palette({ selected, onPick, eraser }: { selected: string | null; onPick
       ))}
       {eraser && (
         <button className={`palette-piece eraser${selected === 'x' ? ' active' : ''}`} onClick={() => onPick('x')} aria-label="Radierer">
-          ✖
+          <PixelIcon name="cross" size={22} />
         </button>
       )}
     </div>
@@ -158,7 +172,7 @@ export function MemoryMenu({ onPick, onExit }: { onPick: (c: MemoryChoice) => vo
       </div>
       <div className="mode-list">
         <button className="mode-card" onClick={() => onPick({ kind: 'rebuild' })}>
-          <span className="mode-icon">🧩</span>
+          <PixelIcon name="puzzle" size={36} />
           <span className="mode-text">
             <strong>Stellung nachbauen</strong>
             <small>Merk dir ein paar Figuren und stell sie wieder auf. Mit jedem Level mehr.</small>
@@ -169,7 +183,7 @@ export function MemoryMenu({ onPick, onExit }: { onPick: (c: MemoryChoice) => vo
           </span>
         </button>
         <button className="mode-card" onClick={() => onPick({ kind: 'where' })}>
-          <span className="mode-icon">📍</span>
+          <PixelIcon name="pin" size={36} />
           <span className="mode-text">
             <strong>Wo stand die Figur?</strong>
             <small>Merk dir eine Stellung und beantworte 12 Fragen.</small>
@@ -179,7 +193,7 @@ export function MemoryMenu({ onPick, onExit }: { onPick: (c: MemoryChoice) => vo
             <small>Rekord</small>
           </span>
         </button>
-        <p className="settings-group">🙈 BLINDRÄTSEL</p>
+        <p className="settings-group"><PixelIcon name="tacticEye" size={18} /> BLINDRÄTSEL</p>
         <div className="blind-levels">
           {levels.map(([id, name, text]) => (
             <button key={id} className="mode-card blind-level" onClick={() => onPick({ kind: 'blind', level: id })}>
@@ -209,27 +223,30 @@ export function Rebuild({ grant, onExit }: { grant: GrantFn; onExit: () => void 
   const [level, setLevel] = useState(1)
   // Jede Runde merkt sich ihr Level, damit ein Levelwechsel die Auswertung nicht überschreibt
   const [round, setRound] = useState({ n: 0, level: 1 })
-  const [target, setTarget] = useState<{ map: PieceMap; white: boolean } | null>(null)
+  const [target, setTarget] = useState<Position | null>(null)
   const [phase, setPhase] = useState<'show' | 'build' | 'result'>('show')
   const [built, setBuilt] = useState<PieceMap>({})
   const [pick, setPick] = useState<string | null>('wK')
-  const [result, setResult] = useState<{ text: string; xp: number; coins: number; perfect: boolean } | null>(null)
-  const count = round.level + 2
+  const [result, setResult] = useState<{ text: string; g: ModeGrant; perfect: boolean } | null>(null)
+  const [levelUp, setLevelUp] = useState<number | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [attempt, setAttempt] = useState(0)
+  const count = target ? Object.keys(target.map).length : round.level + 2
   const showMs = 3000 + count * 900
 
   useEffect(() => {
     let alive = true
-    randomPosition().then((pos) => {
+    randomPosition(round.level + 2).then((pos) => {
       if (!alive) return
       setTarget({ map: pickPieces(pos.map, round.level + 2), white: pos.white })
       setBuilt({})
       setPick('wK')
       setPhase('show')
-    })
+    }).catch((e: Error) => alive && setError(e.message))
     return () => {
       alive = false
     }
-  }, [round])
+  }, [round, attempt])
 
   useEffect(() => {
     if (phase !== 'show' || !target) return
@@ -266,11 +283,16 @@ export function Rebuild({ grant, onExit }: { grant: GrantFn; onExit: () => void 
     }
     saveBest('rebuild', level)
     const g = grant(right * 2, perfect ? 3 + level : 0)
-    setResult({ text, xp: g.xp, coins: g.coins, perfect })
+    setResult({ text, g, perfect })
+    setLevelUp(g.levelUp)
     setPhase('result')
   }
 
-  if (!target) return <Loading onExit={onExit} />
+  const retry = () => {
+    setError(null)
+    setAttempt(attempt + 1)
+  }
+  if (!target) return <Loading onExit={onExit} error={error} onRetry={retry} />
 
   // Auswertung: grün = richtig, rot = falsch, gelb umrandet = vergessen
   const styles: Record<string, React.CSSProperties> = {}
@@ -303,14 +325,8 @@ export function Rebuild({ grant, onExit }: { grant: GrantFn; onExit: () => void 
       </div>
       <Board map={phase === 'show' ? target.map : phase === 'result' ? { ...built, ...target.map } : built} white={target.white} styles={styles} onSquare={place} />
       {phase === 'build' && <Palette selected={pick} onPick={setPick} eraser />}
-      {phase === 'result' && result && (
-        <div className="reward">
-          <span className="xp">+{result.xp} XP</span>
-          <span className="coins-gain">
-            +{result.coins} <PixelIcon name="coin" size={16} />
-          </span>
-        </div>
-      )}
+      {phase === 'result' && result && <GrantLine g={result.g} />}
+      {levelUp && <Celebration events={[{ type: 'level', level: levelUp }]} onDone={() => setLevelUp(null)} />}
       <div className="actions">
         {phase === 'build' && (
           <button className="primary" onClick={check} disabled={Object.keys(built).length === 0}>
@@ -318,7 +334,10 @@ export function Rebuild({ grant, onExit }: { grant: GrantFn; onExit: () => void 
           </button>
         )}
         {phase === 'result' && (
-          <button className="primary" onClick={() => setRound({ n: round.n + 1, level })}>
+          <button className="primary" onClick={() => {
+              setTarget(null)
+              setRound({ n: round.n + 1, level })
+            }}>
             Weiter
           </button>
         )}
@@ -336,16 +355,15 @@ const WHERE_SHOW = 10000
 type Question = { kind: 'where'; piece: string; answers: string[] } | { kind: 'what'; square: string; answer: string }
 
 function makeQuestions(map: PieceMap): Question[] {
-  const squares = shuffle(Object.keys(map))
+  const free = shuffle(Object.keys(map))
   const qs: Question[] = []
-  const usedPieces = new Set<string>()
-  for (const s of squares) {
-    if (qs.length >= QUESTIONS) break
+  while (qs.length < QUESTIONS && free.length) {
+    const s = free.shift()!
+    // Nach "Wo stand …?" sieht man die Felder dieser Figur: danach nicht mehr fragen
+    const twins = free.filter((k) => map[k] === map[s])
     if (qs.length % 2 === 0) {
-      const piece = map[s]
-      if (usedPieces.has(piece)) continue
-      usedPieces.add(piece)
-      qs.push({ kind: 'where', piece, answers: Object.keys(map).filter((k) => map[k] === piece) })
+      for (const t of twins) free.splice(free.indexOf(t), 1)
+      qs.push({ kind: 'where', piece: map[s], answers: [s, ...twins] })
     } else qs.push({ kind: 'what', square: s, answer: map[s] })
   }
   return qs
@@ -359,29 +377,33 @@ function questionText(q: Question) {
 }
 
 export function WhereQuiz({ grant, onExit, onAgain }: { grant: GrantFn; onExit: () => void; onAgain: () => void }) {
-  const [pos, setPos] = useState<{ map: PieceMap; white: boolean } | null>(null)
+  const [pos, setPos] = useState<Position | null>(null)
   const [posIndex, setPosIndex] = useState(0)
   const [phase, setPhase] = useState<'show' | 'ask' | 'feedback' | 'end'>('show')
   const [qIndex, setQIndex] = useState(0)
   const [score, setScore] = useState(0)
   const [feedback, setFeedback] = useState<{ ok: boolean; picked: string } | null>(null)
-  const [end, setEnd] = useState<{ xp: number; coins: number; record: boolean } | null>(null)
+  const [end, setEnd] = useState<{ g: ModeGrant; record: boolean } | null>(null)
+  const [levelUp, setLevelUp] = useState<number | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [attempt, setAttempt] = useState(0)
   const scoreRef = useRef(0)
+  const [asked, setAsked] = useState(0)
   const questions = useMemo(() => (pos ? makeQuestions(pos.map) : []), [pos])
   const q = questions[qIndex]
 
   useEffect(() => {
     let alive = true
-    randomPosition().then((p) => {
+    randomPosition(12).then((p) => {
       if (!alive) return
       setPos(p)
       setQIndex(0)
       setPhase('show')
-    })
+    }).catch((e: Error) => alive && setError(e.message))
     return () => {
       alive = false
     }
-  }, [posIndex])
+  }, [posIndex, attempt])
 
   useEffect(() => {
     if (phase !== 'show' || !pos) return
@@ -394,6 +416,7 @@ export function WhereQuiz({ grant, onExit, onAgain }: { grant: GrantFn; onExit: 
       if (phase !== 'ask' || !q) return
       const ok = q.kind === 'where' ? q.answers.includes(value) : q.answer === value
       if (ok) scoreRef.current++
+      setAsked((n) => n + 1)
       setScore(scoreRef.current)
       setFeedback({ ok, picked: value })
       setPhase('feedback')
@@ -413,7 +436,8 @@ export function WhereQuiz({ grant, onExit, onAgain }: { grant: GrantFn; onExit: 
       const s = scoreRef.current
       const record = saveBest('where', s)
       const g = grant(s * 3, s)
-      setEnd({ xp: g.xp, coins: g.coins, record })
+      setEnd({ g, record })
+      setLevelUp(g.levelUp)
       setPhase('end')
     }
   }
@@ -421,16 +445,12 @@ export function WhereQuiz({ grant, onExit, onAgain }: { grant: GrantFn; onExit: 
   if (phase === 'end' && end)
     return (
       <div className="puzzle mode-end">
+        {levelUp && <Celebration events={[{ type: 'level', level: levelUp }]} onDone={() => setLevelUp(null)} />}
         <h1 className="shop-title">Wo stand die Figur?</h1>
         <div className="end-score">{score}</div>
-        <div className="end-unit">von {POSITIONS * QUESTIONS} richtig</div>
-        {end.record ? <div className="end-record">🏆 Neuer Rekord!</div> : <div className="end-unit">Rekord: {getBest('where')}</div>}
-        <div className="reward">
-          <span className="xp">+{end.xp} XP</span>
-          <span className="coins-gain">
-            +{end.coins} <PixelIcon name="coin" size={16} />
-          </span>
-        </div>
+        <div className="end-unit">von {asked} richtig</div>
+        {end.record ? <div className="end-record"><PixelIcon name="trophy" size={22} /> Neuer Rekord!</div> : <div className="end-unit">Rekord: {getBest('where')}</div>}
+        <GrantLine g={end.g} />
         <div className="done-actions">
           <button className="secondary" onClick={onExit}>
             Zurück
@@ -441,7 +461,11 @@ export function WhereQuiz({ grant, onExit, onAgain }: { grant: GrantFn; onExit: 
         </div>
       </div>
     )
-  if (!pos) return <Loading onExit={onExit} />
+  const retry = () => {
+    setError(null)
+    setAttempt(attempt + 1)
+  }
+  if (!pos) return <Loading onExit={onExit} error={error} onRetry={retry} />
 
   const styles: Record<string, React.CSSProperties> = {}
   if (phase === 'feedback' && feedback && q) {
@@ -464,7 +488,7 @@ export function WhereQuiz({ grant, onExit, onAgain }: { grant: GrantFn; onExit: 
       </span>
     )
   if (phase === 'feedback' && feedback) statusText = feedback.ok
-      ? 'Richtig! ✔'
+      ? 'Richtig!'
       : q?.kind === 'what'
         ? `Falsch, es war ${ARTICLE[q.answer[1]]} ${q.answer[0] === 'w' ? 'weiße' : 'schwarze'} ${NAMES[q.answer[1]]}.`
         : 'Leider falsch. Grün ist richtig.'
@@ -478,7 +502,7 @@ export function WhereQuiz({ grant, onExit, onAgain }: { grant: GrantFn; onExit: 
             <span>
               Stellung {posIndex + 1}/{POSITIONS}
             </span>
-            <span>✔ {score}</span>
+            <span><PixelIcon name="check" size={16} /> {score}</span>
           </span>
         }
       />
@@ -496,11 +520,18 @@ export function WhereQuiz({ grant, onExit, onAgain }: { grant: GrantFn; onExit: 
   )
 }
 
-function Loading({ onExit }: { onExit: () => void }) {
+function Loading({ onExit, error, onRetry }: { onExit: () => void; error: string | null; onRetry: () => void }) {
   return (
     <div className="puzzle">
       <Header onExit={onExit} />
-      <div className="status">Lade Stellung …</div>
+      <div className={`status ${error ? 'status-wrong' : ''}`}>{error ?? 'Lade Stellung …'}</div>
+      {error && (
+        <div className="actions">
+          <button className="primary" onClick={onRetry}>
+            Nochmal versuchen
+          </button>
+        </div>
+      )}
     </div>
   )
 }

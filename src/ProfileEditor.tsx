@@ -12,9 +12,11 @@ interface Props {
 export default function ProfileEditor({ initial, onSave, onCancel }: Props) {
   const [name, setName] = useState(initial?.name ?? '')
   const [avatar, setAvatar] = useState(initial?.avatar ?? AVATARS[0])
-  const valid = name.trim().length >= 2
+  const valid = [...name.trim()].length >= 2
   const fileInput = useRef<HTMLInputElement>(null)
   const [photo, setPhoto] = useState<string | null>(initial?.avatar.startsWith('data:') ? initial.avatar : null)
+
+  const [photoError, setPhotoError] = useState(false)
 
   const pickPhoto = async (file: File | undefined) => {
     if (!file) return
@@ -22,8 +24,9 @@ export default function ProfileEditor({ initial, onSave, onCancel }: Props) {
       const data = await imageToAvatar(file)
       setPhoto(data)
       setAvatar(data)
+      setPhotoError(false)
     } catch {
-      /* ungültiges Bild ignorieren */
+      setPhotoError(true)
     }
   }
 
@@ -56,7 +59,10 @@ export default function ProfileEditor({ initial, onSave, onCancel }: Props) {
         type="file"
         accept="image/*"
         hidden
-        onChange={(e) => pickPhoto(e.target.files?.[0])}
+        onChange={(e) => {
+          void pickPhoto(e.target.files?.[0])
+          e.target.value = '' // dasselbe Foto darf nochmal gewählt werden
+        }}
       />
       <div className="avatar-grid">
         <button className={`avatar-choice photo ${photo && avatar === photo ? 'active' : ''}`} onClick={() => (photo && avatar !== photo ? setAvatar(photo) : fileInput.current?.click())}>
@@ -69,6 +75,7 @@ export default function ProfileEditor({ initial, onSave, onCancel }: Props) {
         ))}
       </div>
 
+      {photoError && <p className="badge-line">Dieses Bild lässt sich nicht öffnen. Nimm bitte ein anderes.</p>}
       <button className="link" onClick={() => fileInput.current?.click()}>
         {photo ? 'Anderes Foto wählen' : 'Eigenes Foto wählen'}
       </button>

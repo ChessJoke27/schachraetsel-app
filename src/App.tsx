@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { loadIndex, randomPuzzle, type Puzzle } from './puzzles'
 import { addXp, loadStats, recordResult, type Stats } from './stats'
-import { levelFor, rankProgress } from './progression'
+import { levelFor, rankFor, rankProgress } from './progression'
 import RankBadge from './RankBadge'
 import PixelIcon from './PixelIcon'
 import Avatar from './Avatar'
@@ -15,19 +15,19 @@ import ModesScreen from './ModesScreen'
 import LeaderboardScreen from './LeaderboardScreen'
 import { onlineEnabled, recordDay, syncPlayer } from './online'
 import { setBackgroundTier } from './bgTier'
-import { rankFor } from './progression'
-import { addCoins, consume, getInventory, grantPuzzleReward, useInventory, xpMultiplier } from './inventory'
+import { setUpdateSafe } from './update'
+import type { GrantFn } from './modes'
+import { addCoins, consume, getInventory, grantLevelUpBonus, grantPuzzleReward, spendModeBoost, useInventory, xpMultiplier } from './inventory'
 
 export default function App() {
   const [stats, setStats] = useState<Stats>(loadStats)
   const [total, setTotal] = useState<number | null>(null)
   const [error, setError] = useState<string | null>(null)
-  const [puzzle, setPuzzle] = useState<Puzzle | null>(null)
+  const [puzzle, setPuzzle] = useState<{ p: Puzzle; n: number } | null>(null)
   const [loading, setLoading] = useState(false)
-  const [settings, setSettings] = useState(false)
   const [profile, setProfile] = useState<Profile | null>(loadProfile)
   const inv = useInventory()
-  const [view, setView] = useState<'home' | 'profile' | 'editProfile' | 'leaderboard' | 'settings' | 'modes'>('home')
+  const [view, setView] = useState<'home' | 'profile' | 'editProfile' | 'leaderboard' | 'settings' | 'modes' | 'shop'>('home')
 
   useEffect(() => {
     setBackgroundTier(rankFor(stats.rating).tier.id)
@@ -36,54 +36,82 @@ export default function App() {
   // Online-Profil aktuell halten (kurz verzögert, damit mehrere Änderungen gebündelt werden)
   useEffect(() => {
     if (!onlineEnabled || !profile) return
-    const t = window.setTimeout(() => void syncPlayer(profile, stats), 1500)
+    const t = window.setTimeout(() => syncPlayer(profile, stats).catch(() => undefined), 1500) // offline: nächstes Mal
     return () => window.clearTimeout(t)
   }, [profile, stats])
 
-  useEffect(() => {
+  const syncNow = useCallback(async () => {
+    if (profile) await syncPlayer(profile, stats)
+  }, [profile, stats])
+
+  const loadTotal = useCallback(() => {
     loadIndex()
-      .then((i) => setTotal(i.total))
+      .then((i) => {
+        setTotal(i.total)
+        setError(null)
+      })
       .catch((e: Error) => setError(e.message))
   }, [])
+  useEffect(loadTotal, [loadTotal])
 
+  // Updates nur einspielen, wenn gerade nichts läuft
+  const idle = view === 'home' && !puzzle && !loading && profile !== null
+  useEffect(() => setUpdateSafe(idle), [idle])
+
+  const loadingRef = useRef(false)
   const nextPuzzle = useCallback(() => {
+    if (loadingRef.current) return // Doppeltipp
+    loadingRef.current = true
     setLoading(true)
+    setError(null)
     randomPuzzle(stats.rating, new Set(stats.recent))
-      .then(setPuzzle)
+      .then((p) => setPuzzle((old) => ({ p, n: (old?.n ?? 0) + 1 })))
       .catch((e: Error) => setError(e.message))
-      .finally(() => setLoading(false))
+      .finally(() => {
+        loadingRef.current = false
+        setLoading(false)
+      })
   }, [stats])
 
   const onResult = useCallback(
     (won: boolean) => {
       if (!puzzle) return null
       const keepStreak = !won && stats.streak > 0 && getInventory().items.streakShield > 0 && consume('streakShield')
-      const { stats: next, reward } = recordResult(stats, puzzle.id, puzzle.rating, won, { xpMultiplier: xpMultiplier(), keepStreak })
-      reward.coins = grantPuzzleReward(won, puzzle.rating, next.streak, !!reward.levelUp, !!reward.rankUp)
+      const { stats: next, reward } = recordResult(stats, puzzle.p.id, puzzle.p.rating, won, { xpMultiplier: xpMultiplier(), keepStreak })
+      reward.coins = grantPuzzleReward(won, puzzle.p.rating, next.streak, !!reward.levelUp, !!reward.rankUp)
       setStats(next)
-      void recordDay(won, next.rating)
+      recordDay(won, next.rating)
       return reward
     },
     [puzzle, stats],
   )
 
   // XP und Münzen aus Spielmodi (ohne Rating)
-  const grantMode = useCallback(
-    (xp: number, coins: number, puzzleId?: string) => {
-      const gained = Math.round(xp * xpMultiplier())
+  const grantMode: GrantFn = useCallback(
+    (xp, coins, { puzzleId, puzzles = 1 } = {}) => {
+      const { multiplier, boosted } = spendModeBoost(xp > 0 ? puzzles : 0)
+      const gained = Math.round(xp * multiplier)
       const { stats: next, levelUp } = addXp(stats, gained, puzzleId)
-      const c = addCoins(coins) + (levelUp ? addCoins(50) : 0)
+      const c = addCoins(coins) + (levelUp ? grantLevelUpBonus() : 0)
       setStats(next)
-      return { xp: gained, coins: c, levelUp }
+      return { xp: gained, coins: c, levelUp, boosted }
     },
     [stats],
   )
 
   if (puzzle) {
-    return <PuzzleScreen key={puzzle.id} puzzle={puzzle} onResult={onResult} onNext={nextPuzzle} onHome={() => setPuzzle(null)} />
+    return (
+      <PuzzleScreen
+        key={puzzle.n}
+        puzzle={puzzle.p}
+        onResult={onResult}
+        onNext={nextPuzzle}
+        onHome={() => setPuzzle(null)}
+        loading={loading}
+        loadError={error}
+      />
+    )
   }
-
-  if (settings) return <ShopScreen onClose={() => setSettings(false)} />
 
   const storeProfile = (p: Profile) => {
     saveProfile(p)
@@ -94,8 +122,9 @@ export default function App() {
   if (view === 'editProfile')
     return <ProfileEditor initial={profile} onSave={storeProfile} onCancel={() => setView('profile')} />
   if (view === 'modes') return <ModesScreen rating={stats.rating} grant={grantMode} onClose={() => setView('home')} />
+  if (view === 'shop') return <ShopScreen onClose={() => setView('home')} />
   if (view === 'settings') return <SettingsScreen onClose={() => setView('home')} />
-  if (view === 'leaderboard') return <LeaderboardScreen onClose={() => setView('home')} />
+  if (view === 'leaderboard') return <LeaderboardScreen onSync={syncNow} onClose={() => setView('home')} />
   if (view === 'profile')
     return <ProfileScreen profile={profile} stats={stats} onEdit={() => setView('editProfile')} onClose={() => setView('home')} />
 
@@ -142,13 +171,13 @@ export default function App() {
         </div>
       </div>
 
-      <p className="subtitle">
-        {error
-          ? error
-          : total === null
-            ? 'Lade Rätseldatenbank …'
-            : `${total.toLocaleString('de-DE')} Rätsel bereit`}
-      </p>
+      {error ? (
+        <button className="secondary load-error" onClick={loadTotal}>
+          {error} Nochmal versuchen
+        </button>
+      ) : (
+        <p className="subtitle">{total === null ? 'Lade Rätseldatenbank …' : `${total.toLocaleString('de-DE')} Rätsel bereit`}</p>
+      )}
 
       <div className="stats">
         <div>
@@ -165,28 +194,27 @@ export default function App() {
         </div>
       </div>
 
-
       <div className="home-row">
         <button className="primary start-button" disabled={total === null || loading} onClick={nextPuzzle}>
           {loading ? 'Lade …' : 'Rätsel starten'}
         </button>
         <button className="primary modes-button" disabled={total === null} onClick={() => setView('modes')}>
-          🎮 Modi
+          <PixelIcon name="gamepad" size={22} /> Modi
         </button>
       </div>
       <button className="secondary" onClick={() => setView('leaderboard')}>
-        🏆 Bestenliste und Freunde
+        <PixelIcon name="trophy" size={22} /> Bestenliste und Freunde
       </button>
       <div className="home-row">
-        <button className="secondary" onClick={() => setSettings(true)}>
+        <button className="secondary" onClick={() => setView('shop')}>
           <PixelIcon name="shop" size={22} /> Shop
         </button>
         <button className="secondary" onClick={() => setView('settings')}>
-          ⚙️ Optionen
+          <PixelIcon name="gear" size={22} /> Optionen
         </button>
       </div>
 
-      <p className="version">Version 1.9</p>
+      <p className="version">Version 2.1</p>
     </main>
   )
 }

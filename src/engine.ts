@@ -16,14 +16,24 @@ type Listener = (info: EngineInfo) => void
 class Engine {
   private worker: Worker | null = null
   private searching = false
-  private pending: { fen: string; listener: Listener } | null = null
+  private pending: { fen: string; listener: Listener; onError: () => void } | null = null
   private listener: Listener | null = null
+  private onError: (() => void) | null = null
   private whiteToMove = true
 
   private ensure() {
     if (this.worker) return this.worker
     const w = new Worker(`${import.meta.env.BASE_URL}engine/stockfish-19-lite-single.js`)
     w.onmessage = (e: MessageEvent<string>) => this.onLine(String(e.data))
+    w.onerror = () => {
+      // Engine nicht geladen (z. B. offline): beim nächsten Versuch neu starten
+      const failed = this.pending?.onError ?? this.onError
+      w.terminate()
+      this.worker = null
+      this.searching = false
+      this.pending = null
+      failed?.()
+    }
     w.postMessage('uci')
     w.postMessage('setoption name Hash value 32')
     w.postMessage('isready')
@@ -31,26 +41,28 @@ class Engine {
     return w
   }
 
-  analyze(fen: string, listener: Listener) {
+  analyze(fen: string, listener: Listener, onError: () => void) {
     const w = this.ensure()
     if (this.searching) {
       // erst die laufende Suche beenden, dann starten (siehe onLine/bestmove)
-      this.pending = { fen, listener }
+      this.pending = { fen, listener, onError }
       w.postMessage('stop')
       return
     }
-    this.start(fen, listener)
+    this.start(fen, listener, onError)
   }
 
   stop() {
     this.pending = null
     this.listener = null
+    this.onError = null
     if (this.searching) this.worker?.postMessage('stop')
   }
 
-  private start(fen: string, listener: Listener) {
+  private start(fen: string, listener: Listener, onError: () => void) {
     const w = this.ensure()
     this.listener = listener
+    this.onError = onError
     this.whiteToMove = fen.split(' ')[1] === 'w'
     this.searching = true
     w.postMessage(`position fen ${fen}`)
@@ -61,9 +73,9 @@ class Engine {
     if (line.startsWith('bestmove')) {
       this.searching = false
       if (this.pending) {
-        const { fen, listener } = this.pending
+        const { fen, listener, onError } = this.pending
         this.pending = null
-        this.start(fen, listener)
+        this.start(fen, listener, onError)
       }
       return
     }

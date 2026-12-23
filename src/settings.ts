@@ -1,5 +1,6 @@
 // Einstellungen (Figurenset), gespeichert auf dem Gerät.
 import { useSyncExternalStore } from 'react'
+import { store } from './storage'
 
 export const PIECE_SETS = [
   { id: 'staunty', name: 'Staunty' },
@@ -25,7 +26,7 @@ export function getPieceSet(): PieceSetId {
 }
 
 export function setPieceSet(id: PieceSetId) {
-  localStorage.setItem(KEY, id)
+  store(KEY, id)
   listeners.forEach((l) => l())
 }
 

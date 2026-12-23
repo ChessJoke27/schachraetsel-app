@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react'
+import { createPortal } from 'react-dom'
 import Effects from './Effects'
 import RankBadge from './RankBadge'
 import type { Rank } from './progression'
+import { LEVEL_UP_COINS, RANK_UP_COINS } from './inventory'
 
 const RANK_LOCK = 3500
 const LEVEL_LOCK = 2800
@@ -28,7 +30,8 @@ export default function Celebration({ events, onDone }: { events: CelebrationEve
   }
   const color = ev.type === 'rank' ? ev.rank.tier.color : '#5aa9ff'
 
-  return (
+  // Direkt in den body: nur so reicht die Feier auch hinter Notch und Home-Balken
+  return createPortal(
     <div className="celebrate" onClick={next} key={i} style={{ '--glow': color } as React.CSSProperties}>
       <div className="celebrate-flash" />
       <Effects kinds={ev.type === 'rank' ? ['fireworks', 'confetti'] : ['stars']} play={i + 1} />
@@ -50,7 +53,7 @@ export default function Celebration({ events, onDone }: { events: CelebrationEve
       <div className="celebrate-title" style={{ color }}>
         {ev.type === 'rank' ? ev.rank.name : `Level ${ev.level}`}
       </div>
-      <div className="celebrate-text">{ev.type === 'rank' ? '+100 Münzen' : '+50 Münzen'}</div>
+      <div className="celebrate-text">{ev.type === 'rank' ? `+${RANK_UP_COINS} Münzen` : `+${LEVEL_UP_COINS} Münzen`}</div>
       <div className="celebrate-continue">
         {ready ? (
           <span className="tap-hint">Tippen zum Fortfahren</span>
@@ -58,6 +61,7 @@ export default function Celebration({ events, onDone }: { events: CelebrationEve
           <div className="celebrate-timer" style={{ animationDuration: `${lock}ms` }} />
         )}
       </div>
-    </div>
+    </div>,
+    document.body,
   )
 }

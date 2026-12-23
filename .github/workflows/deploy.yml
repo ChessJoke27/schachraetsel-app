@@ -37,9 +37,27 @@ jobs:
         if: steps.cache.outputs.cache-hit != 'true'
         run: |
           mkdir -p .cache
-          curl -fsSL -o .cache/lichess_db_puzzle.csv.zst https://database.lichess.org/lichess_db_puzzle.csv.zst
+          curl -fsSL --retry 3 --retry-delay 10 -o .cache/lichess_db_puzzle.csv.zst https://database.lichess.org/lichess_db_puzzle.csv.zst
       - name: Rätselpakete erzeugen
         run: zstd -dc .cache/lichess_db_puzzle.csv.zst | node scripts/build-puzzles.mjs
+      - id: month
+        # Partien von vor zwei Monaten: die Monatsdatei ist dann sicher fertig
+        run: echo "month=$(date -d "$(date +%Y-%m-01) -2 month" +%Y-%m)" >> "$GITHUB_OUTPUT"
+      - id: games-cache
+        uses: actions/cache@v4
+        with:
+          path: .cache-games
+          key: lichess-games-${{ steps.month.outputs.month }}
+      - name: Echte Partien für "Elo raten" herunterladen
+        if: steps.games-cache.outputs.cache-hit != 'true'
+        # nur der Anfang der Monatsdatei (~120 MB), das reicht für viele tausend Partien
+        run: |
+          mkdir -p .cache-games
+          (curl -fsSL --retry 3 --retry-delay 10 https://database.lichess.org/standard/lichess_db_standard_rated_${{ steps.month.outputs.month }}.pgn.zst || true) \
+            | head -c 120000000 > .cache-games/games-part.pgn.zst
+      - name: Partiepakete erzeugen
+        # die Datei ist abgeschnitten, darum meldet zstd am Ende einen Fehler: egal
+        run: (zstd -dc .cache-games/games-part.pgn.zst 2>/dev/null || true) | node scripts/build-games.mjs
       - run: npm run build
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3

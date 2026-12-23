@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Chess, type Square } from 'chess.js'
+import { Chess, type PieceSymbol, type Square } from 'chess.js'
 import { Chessboard } from 'react-chessboard'
-import { usePieces } from './pieces'
 import { pieceUrl, usePieceSet } from './settings'
 import type { Puzzle } from './puzzles'
 import { themeNames } from './themes'
@@ -9,8 +8,11 @@ import PixelIcon from './PixelIcon'
 import AnalysisScreen from './AnalysisScreen'
 import Celebration, { type CelebrationEvent } from './Celebration'
 import Effects, { type EffectKind } from './Effects'
-import { BOARDS, addCoins, consume, freeHintsLeft, spendHint, useInventory } from './inventory'
+import { useBoardOptions } from './boardOptions'
+import PromotionPicker, { type PendingPromotion } from './PromotionPicker'
+import { addCoins, consume, freeHintsLeft, spendHint, useInventory } from './inventory'
 import type { Reward } from './stats'
+import { germanSan } from './notation'
 import { speedTimings, usePrefs } from './prefs'
 
 type Status = 'loading' | 'playing' | 'wrong' | 'solved' | 'failed'
@@ -28,6 +30,9 @@ interface Props {
   /** Zeitrennen: ein Fehler beendet das Rätsel, danach geht es sofort weiter */
   quick?: boolean
   headerRight?: React.ReactNode
+  /** nächstes Rätsel wird gerade geladen bzw. konnte nicht geladen werden */
+  loading?: boolean
+  loadError?: string | null
 }
 
 const EMPTY_FEN = '8/8/8/8/8/8/8/8 w - - 0 1'
@@ -63,10 +68,9 @@ function uci(m: { from: string; to: string; promotion?: string }) {
   return m.from + m.to + (m.promotion ?? '')
 }
 
-export default function PuzzleScreen({ puzzle, onResult, onNext, onHome, variant, quick, headerRight, blindLevel = 'hard' }: Props) {
+export default function PuzzleScreen({ puzzle, onResult, onNext, onHome, variant, quick, headerRight, blindLevel = 'hard', loading, loadError }: Props) {
   const game = useRef(new Chess(puzzle.fen))
   const [fen, setFen] = useState(puzzle.fen)
-  const pieces = usePieces()
   const [step, setStep] = useState(0) // Index des nächsten erwarteten Zugs in puzzle.moves
   const [status, setStatus] = useState<Status>('loading')
   const [selected, setSelected] = useState<Square | null>(null)
@@ -80,9 +84,14 @@ export default function PuzzleScreen({ puzzle, onResult, onNext, onHome, variant
   const secondChanceUsed = useRef(false)
   const [secondChanceShown, setSecondChanceShown] = useState(false)
   const inv = useInventory()
-  const board = BOARDS.find((b) => b.id === inv.board) ?? BOARDS[0]
+  const boardOptions = useBoardOptions()
   const [analysis, setAnalysis] = useState(false)
   const resultSent = useRef(false)
+  // true, solange die Antwort des Gegners aussteht: dann darf nichts gezogen werden
+  const [replying, setReplying] = useState(false)
+  const [promotion, setPromotion] = useState<PendingPromotion | null>(null)
+  // Eine Feier kommt gleich: Knöpfe sperren, damit sie nicht übersprungen wird
+  const [celebrateSoon, setCelebrateSoon] = useState(false)
   const timers = useRef<number[]>([])
   const prefs = usePrefs()
   const timing = speedTimings(prefs.moveSpeed)
@@ -114,7 +123,7 @@ export default function PuzzleScreen({ puzzle, onResult, onNext, onHome, variant
     const m = game.current.move({ from: move.slice(0, 2), to: move.slice(2, 4), promotion: move[4] })
     setFen(game.current.fen())
     setLastMove([m.from, m.to])
-    setLastSan(m.san)
+    setLastSan(germanSan(m.san))
   }, [])
 
   const report = useCallback(
@@ -126,7 +135,17 @@ export default function PuzzleScreen({ puzzle, onResult, onNext, onHome, variant
       const events: CelebrationEvent[] = []
       if (r?.rankUp) events.push({ type: 'rank', rank: r.rankUp })
       if (r?.levelUp) events.push({ type: 'level', level: r.levelUp })
-      if (events.length) setTimeout(() => setCelebrate(events), won ? 900 : 300)
+      if (!events.length) return
+      setCelebrateSoon(true)
+      timers.current.push(
+        window.setTimeout(
+          () => {
+            setCelebrate(events)
+            setCelebrateSoon(false)
+          },
+          won ? 900 : 300,
+        ),
+      )
     },
     [onResult],
   )
@@ -148,31 +167,39 @@ export default function PuzzleScreen({ puzzle, onResult, onNext, onHome, variant
     return () => t.forEach(clearTimeout)
   }, [puzzle, applyMove, blind, quick, blindLevel])
 
-  const tryMove = (from: Square, to: Square): boolean => {
-    if (status !== 'playing' && status !== 'wrong') return false
+  const canMove = (status === 'playing' || status === 'wrong') && !replying && !promotion
+
+  const tryMove = (from: Square, to: Square, promoteTo?: PieceSymbol): boolean => {
+    if ((status !== 'playing' && status !== 'wrong') || replying) return false
     if (mystery && !guess) return false
     const expected = puzzle.moves[step]
     const piece = game.current.get(from)
     const isPromotion = piece?.type === 'p' && (to[1] === '8' || to[1] === '1')
-    const promotion = isPromotion ? (expected.slice(0, 4) === from + to && expected[4] ? expected[4] : 'q') : undefined
 
     // Ist der Zug überhaupt legal?
     const probe = new Chess(game.current.fen())
     let made
     try {
-      made = probe.move({ from, to, promotion })
+      made = probe.move({ from, to, promotion: isPromotion ? (promoteTo ?? 'q') : undefined })
     } catch {
       return false
     }
 
-    const isLast = step === puzzle.moves.length - 1
-    const correct = uci(made) === expected || (isLast && probe.isCheckmate())
+    if (isPromotion && !promoteTo) {
+      setSelected(null)
+      setPromotion({ from, to })
+      return false
+    }
+
+    // Jedes Matt ist richtig, auch wenn die Lösung ein anderes vorsieht
+    const mate = probe.isCheckmate()
+    const isLast = mate || step === puzzle.moves.length - 1
+    const correct = mate || uci(made) === expected
     setSelected(null)
 
     if (!correct) {
       setWrongSquare(to)
       setStatus('wrong')
-      setHintSquare(null)
       if (quick) {
         report(false)
         setStatus('failed')
@@ -182,7 +209,7 @@ export default function PuzzleScreen({ puzzle, onResult, onNext, onHome, variant
       if (!resultSent.current && !secondChanceUsed.current && consume('secondChance')) {
         secondChanceUsed.current = true
         setSecondChanceShown(true)
-        setNotice('🛡️ Zweite Chance eingesetzt: Dieser Fehler zählt nicht.')
+        setNotice('Zweite Chance eingesetzt: Dieser Fehler zählt nicht.')
       } else {
         setNotice(null)
         report(false)
@@ -205,7 +232,11 @@ export default function PuzzleScreen({ puzzle, onResult, onNext, onHome, variant
     setStatus('playing')
     setStep(step + 2)
     // Antwort des Gegners
-    later(() => applyMove(puzzle.moves[step + 1]), timing.delay)
+    setReplying(true)
+    later(() => {
+      applyMove(puzzle.moves[step + 1])
+      setReplying(false)
+    }, timing.delay)
     return true
   }
 
@@ -225,7 +256,7 @@ export default function PuzzleScreen({ puzzle, onResult, onNext, onHome, variant
   }, [canOffer, step, prefs.hintDelay])
 
   // Automatisch weiter nach gelöstem Rätsel (erst wenn keine Feier mehr läuft)
-  const solvedNow = status === 'solved' && !celebrate
+  const solvedNow = status === 'solved' && !celebrate && !celebrateSoon && !analysis && !loadError
   useEffect(() => {
     if (!prefs.autoNext || !solvedNow) return
     const t = window.setTimeout(onNext, 2200)
@@ -248,6 +279,9 @@ export default function PuzzleScreen({ puzzle, onResult, onNext, onHome, variant
   }
 
   const showSolution = () => {
+    if (!canMove) return
+    setSelected(null)
+    setHintSquare(null)
     report(false)
     setStatus('failed')
     let s = step
@@ -262,7 +296,7 @@ export default function PuzzleScreen({ puzzle, onResult, onNext, onHome, variant
   }
 
   const onSquareClick = (square: Square) => {
-    if (status !== 'playing' && status !== 'wrong') return
+    if (!canMove) return
     if (mystery && !guess) return
     const piece = game.current.get(square)
     const ownPiece = piece && piece.color === game.current.turn()
@@ -335,7 +369,7 @@ export default function PuzzleScreen({ puzzle, onResult, onNext, onHome, variant
       {celebrate && <Celebration events={celebrate} onDone={() => setCelebrate(null)} />}
       {inv.effect !== 'none' && <Effects kinds={[inv.effect as EffectKind]} play={effectPlay} />}
       <header className="puzzle-top">
-        <button className="link" onClick={onHome}>
+        <button className="link" onClick={onHome} disabled={celebrateSoon}>
           ‹ Zurück
         </button>
         {headerRight ?? <span className="muted">Rätsel-Rating {done ? puzzle.rating : '?'}</span>}
@@ -345,7 +379,11 @@ export default function PuzzleScreen({ puzzle, onResult, onNext, onHome, variant
         {status === 'loading' && (blind ? <MemorizeBar ms={MEMORIZE[blindLevel]} /> : 'Gegner zieht …')}
         {status === 'playing' && playingText}
         {status === 'wrong' && (notice ?? 'Das war nicht der beste Zug. Versuch es nochmal!')}
-        {status === 'solved' && 'Richtig! Rätsel gelöst 🎉'}
+        {status === 'solved' && (
+          <>
+            <PixelIcon name="check" size={18} /> Richtig! Rätsel gelöst
+          </>
+        )}
         {status === 'failed' && 'Rätsel beendet. Zählt als nicht gelöst.'}
       </div>
 
@@ -354,21 +392,28 @@ export default function PuzzleScreen({ puzzle, onResult, onNext, onHome, variant
           options={{
             id: 'puzzle',
             position: shownFen,
-            pieces,
+            ...boardOptions,
             boardOrientation: playerColor,
             squareStyles,
             animationDurationInMs: timing.anim,
-            showNotation: prefs.showCoords,
             allowDrawingArrows: true,
-            darkSquareStyle: { backgroundColor: board.dark },
-            lightSquareStyle: { backgroundColor: board.light },
             canDragPiece: ({ piece }) =>
-              (status === 'playing' || status === 'wrong') && piece.pieceType[0] === (playerColor === 'white' ? 'w' : 'b'),
+              canMove && piece.pieceType[0] === (playerColor === 'white' ? 'w' : 'b'),
             onPieceDrop: ({ sourceSquare, targetSquare }) =>
               targetSquare ? tryMove(sourceSquare as Square, targetSquare as Square) : false,
             onSquareClick: ({ square }) => onSquareClick(square as Square),
           }}
         />
+        {promotion && (
+          <PromotionPicker
+            color={color}
+            onCancel={() => setPromotion(null)}
+            onPick={(type) => {
+              setPromotion(null)
+              tryMove(promotion.from, promotion.to, type)
+            }}
+          />
+        )}
       </div>
 
       {done && reward && (
@@ -380,16 +425,18 @@ export default function PuzzleScreen({ puzzle, onResult, onNext, onHome, variant
             </span>
           )}
           <span className="xp">
-            +{reward.xp} XP{reward.boosted ? ' ⚗️' : ''}
+            +{reward.xp} XP {reward.boosted && <PixelIcon name="xpBoost" size={16} />}
           </span>
           <span className="coins-gain">
             +{reward.coins} <PixelIcon name="coin" size={16} />
           </span>
         </div>
       )}
-      {done && reward?.shieldUsed && <div className="badge-line">🔥 Serien-Schutz eingesetzt: deine Serie bleibt.</div>}
+      {done && reward?.shieldUsed && <div className="badge-line"><PixelIcon name="streakShield" size={16} /> Serien-Schutz eingesetzt: deine Serie bleibt.</div>}
 
       {done && themes.length > 0 && <div className="themes-list">{themes.join(' · ')}</div>}
+
+      {done && loadError && <div className="badge-line">{loadError}</div>}
 
       <div className="actions">
         {quick ? null : mystery && !guess && status === 'playing' ? (
@@ -402,31 +449,31 @@ export default function PuzzleScreen({ puzzle, onResult, onNext, onHome, variant
           </div>
         ) : done ? (
           <div className="done-actions">
-            <button className="secondary" onClick={() => setAnalysis(true)}>
+            <button className="secondary" onClick={() => setAnalysis(true)} disabled={celebrateSoon}>
               Analyse
             </button>
-            <button className="primary" onClick={onNext}>
-              Nächstes Rätsel
+            <button className="primary" onClick={onNext} disabled={celebrateSoon || loading}>
+              {loading ? 'Lade …' : loadError ? 'Nochmal versuchen' : 'Nächstes Rätsel'}
             </button>
           </div>
         ) : (
           <div className="puzzle-tools">
             {blind ? (
               <button className="tool" onClick={peekPieces} disabled={!hidden || peek || hintsAvailable < 1}>
-                👁 Spicken ({hintsAvailable})
+                <PixelIcon name="tacticEye" size={18} /> Spicken ({hintsAvailable})
               </button>
             ) : (
               <button className="tool" onClick={takeHint} disabled={status === 'loading' || !!hintSquare || hintsAvailable < 1}>
                 <PixelIcon name="hint" size={18} /> Hinweis ({hintsAvailable})
               </button>
             )}
-            <button className="tool" onClick={showSolution} disabled={status === 'loading'}>
+            <button className="tool" onClick={showSolution} disabled={!canMove}>
               Lösung zeigen
             </button>
           </div>
         )}
         {!done && !quick && inv.items.secondChance > 0 && !secondChanceShown && (
-          <div className="badge-line">🛡️ Zweite Chance bereit ({inv.items.secondChance})</div>
+          <div className="badge-line"><PixelIcon name="secondChance" size={16} /> Zweite Chance bereit ({inv.items.secondChance})</div>
         )}
       </div>
     </div>

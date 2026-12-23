@@ -1,6 +1,7 @@
 // Münzen, Items, Fähigkeiten und gekaufte Erweiterungen. Gespeichert auf dem Gerät.
 import { useSyncExternalStore } from 'react'
 import { getPieceSet } from './settings'
+import { store } from './storage'
 
 export type ItemId = 'hint' | 'secondChance' | 'streakShield' | 'xpBoost'
 export type SkillId = 'coinMagnet' | 'fastLearner' | 'tacticEye'
@@ -114,7 +115,7 @@ function load(): Inventory {
 
 function update(fn: (s: Inventory) => Inventory) {
   state = fn(state)
-  localStorage.setItem(KEY, JSON.stringify(state))
+  store(KEY, JSON.stringify(state))
   listeners.forEach((l) => l())
 }
 
@@ -172,7 +173,7 @@ export function drinkXpBoost(): boolean {
   return true
 }
 
-const today = () => new Date().toISOString().slice(0, 10)
+const today = () => new Date().toLocaleDateString('sv-SE') // JJJJ-MM-TT in Ortszeit
 
 export function freeHintsLeft(s: Inventory = state): number {
   const used = s.freeHintDay === today() ? s.freeHintsUsed : 0
@@ -211,10 +212,27 @@ export function xpMultiplier(): number {
 export function grantPuzzleReward(won: boolean, puzzleRating: number, streak: number, levelUp: boolean, rankUp: boolean): number {
   let coins = won ? 5 + Math.floor(puzzleRating / 250) + Math.floor(Math.min(streak, 10) / 2) : 1
   coins = Math.round(coins * (1 + state.skills.coinMagnet * 0.1))
-  if (levelUp) coins += 50
-  if (rankUp) coins += 100
+  if (levelUp) coins += LEVEL_UP_COINS
+  if (rankUp) coins += RANK_UP_COINS
   update((s) => ({ ...s, coins: s.coins + coins, xpBoostLeft: Math.max(0, s.xpBoostLeft - 1) }))
   return coins
+}
+
+/** XP-Faktor für Spielmodi mit n Rätseln. Verbraucht den XP-Trank wie bei normalen Rätseln. */
+export function spendModeBoost(puzzles: number): { multiplier: number; boosted: boolean } {
+  const used = Math.min(state.xpBoostLeft, puzzles)
+  if (used > 0) update((s) => ({ ...s, xpBoostLeft: s.xpBoostLeft - used }))
+  const base = 1 + state.skills.fastLearner * 0.1
+  return { multiplier: base * (1 + (puzzles > 0 ? used / puzzles : 0)), boosted: used > 0 }
+}
+
+export const LEVEL_UP_COINS = 50
+export const RANK_UP_COINS = 100
+
+/** Fester Bonus für ein neues Level (ohne Münzmagnet). */
+export function grantLevelUpBonus(): number {
+  update((s) => ({ ...s, coins: s.coins + LEVEL_UP_COINS }))
+  return LEVEL_UP_COINS
 }
 
 /** Münzen aus Spielmodi (Münzmagnet zählt mit). Gibt die tatsächliche Menge zurück. */

@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Chess, type Square } from 'chess.js'
+import { Chess, type PieceSymbol, type Square } from 'chess.js'
 import { Chessboard } from 'react-chessboard'
-import { usePieces } from './pieces'
-import { BOARDS, useInventory } from './inventory'
+import { useBoardOptions } from './boardOptions'
+import PixelIcon from './PixelIcon'
+import PromotionPicker, { type PendingPromotion } from './PromotionPicker'
+import { germanSan } from './notation'
 import { engine, formatEval, type EngineInfo } from './engine'
 import type { Puzzle } from './puzzles'
 
@@ -24,7 +26,7 @@ function replay(startFen: string, moves: string[]) {
   for (const m of moves) {
     try {
       const r = g.move({ from: m.slice(0, 2), to: m.slice(2, 4), promotion: m[4] })
-      plies.push({ uci: m, san: r.san })
+      plies.push({ uci: m, san: germanSan(r.san) })
       fens.push(g.fen())
     } catch {
       break
@@ -37,11 +39,11 @@ export default function AnalysisScreen({ puzzle, onClose }: Props) {
   // Lösung des Rätsels als Hauptlinie; eigene Züge erzeugen eine Variante ab der aktuellen Stelle.
   const solution = useMemo(() => replay(puzzle.fen, puzzle.moves), [puzzle])
   const [line, setLine] = useState<string[]>(puzzle.moves)
-  const pieces = usePieces()
-  const inv = useInventory()
-  const board = BOARDS.find((b) => b.id === inv.board) ?? BOARDS[0]
+  const boardOptions = useBoardOptions()
+  const [promotion, setPromotion] = useState<PendingPromotion | null>(null)
   const [pos, setPos] = useState(1) // Anzahl gespielter Züge; 1 = nach dem Zug des Gegners
   const [selected, setSelected] = useState<Square | null>(null)
+  const [engineError, setEngineError] = useState(false)
   const [info, setInfo] = useState<EngineInfo | null>(null)
 
   const { plies, fens } = useMemo(() => replay(puzzle.fen, line), [puzzle.fen, line])
@@ -58,7 +60,14 @@ export default function AnalysisScreen({ puzzle, onClose }: Props) {
       engine.stop()
       return
     }
-    engine.analyze(fen, setInfo)
+    engine.analyze(
+      fen,
+      (i) => {
+        setEngineError(false)
+        setInfo(i)
+      },
+      () => setEngineError(true),
+    )
     return () => engine.stop()
   }, [fen, gameOver])
 
@@ -67,17 +76,23 @@ export default function AnalysisScreen({ puzzle, onClose }: Props) {
   const go = (p: number) => {
     setSelected(null)
     setInfo(null)
+    setPromotion(null)
     setPos(Math.max(0, Math.min(plies.length, p)))
   }
 
-  const play = (from: Square, to: Square): boolean => {
+  const play = (from: Square, to: Square, promoteTo?: PieceSymbol): boolean => {
     const g = new Chess(fen)
     const piece = g.get(from)
-    const promotion = piece?.type === 'p' && (to[1] === '8' || to[1] === '1') ? 'q' : undefined
+    const isPromotion = piece?.type === 'p' && (to[1] === '8' || to[1] === '1')
     let m
     try {
-      m = g.move({ from, to, promotion })
+      m = g.move({ from, to, promotion: isPromotion ? (promoteTo ?? 'q') : undefined })
     } catch {
+      return false
+    }
+    if (isPromotion && !promoteTo) {
+      setSelected(null)
+      setPromotion({ from, to })
       return false
     }
     const u = m.from + m.to + (m.promotion ?? '')
@@ -153,7 +168,7 @@ export default function AnalysisScreen({ puzzle, onClose }: Props) {
       <div className="engine-line">
         <span className="eval">{gameOver ?? formatEval(shownInfo)}</span>
         <span className="pv">
-          {gameOver ? '' : bestLine.length ? bestLine.join(' ') : 'Stockfish rechnet …'}
+          {gameOver ? '' : bestLine.length ? bestLine.join(' ') : engineError ? 'Die Analyse konnte nicht geladen werden.' : 'Stockfish rechnet …'}
         </span>
         <span className="depth">{shownInfo ? `Tiefe ${shownInfo.depth}` : ''}</span>
       </div>
@@ -167,18 +182,26 @@ export default function AnalysisScreen({ puzzle, onClose }: Props) {
             options={{
               id: 'analysis',
               position: fen,
-              pieces,
+              ...boardOptions,
               boardOrientation: orientation,
               squareStyles,
               arrows,
               animationDurationInMs: 150,
-              darkSquareStyle: { backgroundColor: board.dark },
-              lightSquareStyle: { backgroundColor: board.light },
               onPieceDrop: ({ sourceSquare, targetSquare }) =>
                 targetSquare ? play(sourceSquare as Square, targetSquare as Square) : false,
               onSquareClick: ({ square }) => onSquareClick(square as Square),
             }}
           />
+          {promotion && (
+            <PromotionPicker
+              color={fen.split(' ')[1] as 'w' | 'b'}
+              onCancel={() => setPromotion(null)}
+              onPick={(type) => {
+                setPromotion(null)
+                play(promotion.from, promotion.to, type)
+              }}
+            />
+          )}
         </div>
       </div>
 
@@ -201,10 +224,10 @@ export default function AnalysisScreen({ puzzle, onClose }: Props) {
       </div>
 
       <div className="nav">
-        <button onClick={() => go(0)}>⏮</button>
-        <button onClick={() => go(pos - 1)}>◀</button>
-        <button onClick={() => go(pos + 1)}>▶</button>
-        <button onClick={() => go(plies.length)}>⏭</button>
+        <button onClick={() => go(0)} aria-label="Zum Anfang"><PixelIcon name="first" size={18} /></button>
+        <button onClick={() => go(pos - 1)} aria-label="Zug zurück"><PixelIcon name="prev" size={18} /></button>
+        <button onClick={() => go(pos + 1)} aria-label="Zug vor"><PixelIcon name="next" size={18} /></button>
+        <button onClick={() => go(plies.length)} aria-label="Zum Ende"><PixelIcon name="last" size={18} /></button>
       </div>
 
       {isVariation && (

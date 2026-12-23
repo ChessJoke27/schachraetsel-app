@@ -1,5 +1,7 @@
 // Spielmodi: Bestwerte, gespeichert auf dem Gerät.
-export type ModeId = 'rush' | 'blind' | 'mystery' | 'elo' | 'rebuild' | 'where' | 'blind-easy' | 'blind-medium' | 'blind-hard'
+import { store } from './storage'
+
+export type ModeId = 'rush' | 'blind' | 'mystery' | 'elo' | 'guess' | 'rebuild' | 'where' | 'blind-easy' | 'blind-medium' | 'blind-hard'
 
 const KEY = 'schachraetsel.modes.v1'
 
@@ -20,7 +22,7 @@ export function saveBest(mode: ModeId, value: number): boolean {
   const all = load()
   if (value <= (all[mode] ?? 0)) return false
   all[mode] = value
-  localStorage.setItem(KEY, JSON.stringify(all))
+  store(KEY, JSON.stringify(all))
   return true
 }
 
@@ -28,7 +30,9 @@ export interface ModeGrant {
   xp: number
   coins: number
   levelUp: number | null
+  /** XP-Trank hat gewirkt */
+  boosted: boolean
 }
 
-/** Vergibt XP und Münzen (kommt aus App, weil dort die Statistik liegt). */
-export type GrantFn = (xp: number, coins: number, puzzleId?: string) => ModeGrant
+/** Vergibt XP und Münzen (kommt aus App, weil dort die Statistik liegt). puzzles = Anzahl Rätsel für den XP-Trank. */
+export type GrantFn = (xp: number, coins: number, opts?: { puzzleId?: string; puzzles?: number }) => ModeGrant
