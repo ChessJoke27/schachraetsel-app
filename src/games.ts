@@ -1,5 +1,8 @@
 // Lädt echte, anonyme Partien für "Elo raten" (erzeugt von scripts/build-games.mjs).
 
+import { fetchJson } from './fetchJson'
+import { store } from './storage'
+
 export interface Game {
   id: string
   whiteElo: number
@@ -30,12 +33,9 @@ let indexPromise: Promise<GameIndex> | null = null
 const bucketCache = new Map<string, Promise<RawGame[]>>()
 
 function loadIndex(): Promise<GameIndex> {
-  indexPromise ??= fetch(`${BASE}index.json`).then((r) => {
-    if (!r.ok) {
-      indexPromise = null
-      throw new Error(`Partien nicht gefunden (${r.status})`)
-    }
-    return r.json()
+  indexPromise ??= fetchJson<GameIndex>(`${BASE}index.json`).catch((e) => {
+    indexPromise = null // beim nächsten Versuch neu laden
+    throw e
   })
   return indexPromise
 }
@@ -43,9 +43,9 @@ function loadIndex(): Promise<GameIndex> {
 function loadBucket(key: string): Promise<RawGame[]> {
   let p = bucketCache.get(key)
   if (!p) {
-    p = fetch(`${BASE}${key}.json`).then((r) => {
-      if (!r.ok) throw new Error(`Partiepaket ${key} nicht gefunden`)
-      return r.json()
+    p = fetchJson<RawGame[]>(`${BASE}${key}.json`).catch((e) => {
+      bucketCache.delete(key)
+      throw e
     })
     bucketCache.set(key, p)
   }
@@ -63,7 +63,7 @@ function loadSeen(): string[] {
 export function markSeen(id: string) {
   const seen = loadSeen().filter((s) => s !== id)
   seen.push(id)
-  localStorage.setItem(SEEN_KEY, JSON.stringify(seen.slice(-SEEN_MAX)))
+  store(SEEN_KEY, JSON.stringify(seen.slice(-SEEN_MAX)))
 }
 
 /** Zufällige Partie. Jede Elo-Stufe ist gleich wahrscheinlich, damit man nicht einfach "Mitte" raten kann. */

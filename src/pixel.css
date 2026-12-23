@@ -795,12 +795,12 @@ img.pixel-icon {
 
 /* Fähigkeiten: drei Karten nebeneinander */
 .skills-grid {
-  grid-template-columns: repeat(3, 1fr) !important;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
 }
 
 /* Bretter und Figuren: mehr Spalten, kleinere Vorschau */
 .cosmetic-grid {
-  grid-template-columns: repeat(3, 1fr) !important;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
   gap: 8px !important;
 }
 
@@ -908,4 +908,290 @@ img.pixel-icon {
   display: flex;
   align-items: center;
   justify-content: center;
+}
+
+/* ---------- Lesbarkeit und Feinschliff ---------- */
+
+/* Kopfzeile: Text steht sonst direkt auf hellen Wolken */
+.puzzle-top > .link,
+.puzzle-top > .muted,
+.puzzle-top > .coins,
+.puzzle-top > .mode-hud,
+.home-coins {
+  background: var(--panel);
+  padding: 6px 10px;
+}
+
+.puzzle-top {
+  padding: 0 10px;
+}
+
+.puzzle-top > .muted {
+  color: #c6d0db;
+}
+
+.link:disabled {
+  opacity: 0.5;
+}
+
+.home-header .who strong,
+.home-header .who span,
+.home > .subtitle,
+.home > h1,
+.puzzle > h1:not(.shop-title),
+.puzzle > .subtitle,
+.puzzle > .shop-title,
+.section-title,
+.settings-group,
+.elo-info {
+  text-shadow:
+    2px 2px 0 #000,
+    -1px -1px 0 rgba(0, 0, 0, 0.6),
+    0 0 8px #000;
+  color: #dfe6ee;
+}
+
+.home > h1,
+.home-header .who strong,
+.puzzle > h1 {
+  color: var(--text);
+}
+
+.elo-info {
+  opacity: 1;
+}
+
+.panel-text {
+  text-shadow: none;
+}
+
+.mode-hud span,
+.status .pixel-icon,
+.end-record,
+.badge-line,
+.settings-group,
+.reward span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.status .pixel-icon {
+  vertical-align: -3px;
+}
+
+.badge-line {
+  justify-content: center;
+  text-align: center;
+  color: #c6d0db;
+}
+
+.hearts {
+  gap: 2px !important;
+}
+
+/* Listen nicht bis an den Bildschirmrand */
+.settings-list,
+.mode-list {
+  width: min(380px, calc(100% - 24px));
+}
+
+.segmented button {
+  color: #c6d0db;
+}
+
+.segmented button.active {
+  color: #fff;
+}
+
+.primary.modes-button {
+  box-shadow:
+    0 calc(-1 * var(--px)) 0 0 var(--edge),
+    0 var(--px) 0 0 var(--edge),
+    calc(-1 * var(--px)) 0 0 0 var(--edge),
+    var(--px) 0 0 0 var(--edge),
+    inset var(--px) var(--px) 0 0 #bfa2ff,
+    inset calc(-1 * var(--px)) calc(-1 * var(--px)) 0 0 #5a34b0 !important;
+}
+
+.modes-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+.load-error {
+  font-size: 15px;
+  color: #ff9a9a;
+}
+
+/* Shop: alle fünf Reiter in einer Zeile */
+.shop .tabs {
+  display: grid;
+  grid-template-columns: 0.8fr 1.35fr 1fr 1fr 1fr;
+  gap: 8px;
+  padding: 0 14px;
+}
+
+.shop .tabs button {
+  padding: 8px 0 !important;
+  min-width: 0;
+}
+
+/* Fähigkeiten: Stufe über statt auf dem Bild */
+.skills-grid .slot-count {
+  position: static;
+}
+
+/* schwarze Figuren waren auf dunklem Grund kaum zu sehen */
+.palette-piece {
+  background: #7d90a5 !important;
+}
+
+.palette-piece.eraser {
+  background: #2b3a4a !important;
+}
+
+.guess-piece {
+  background: #a9b8c8 !important;
+  border: 2px solid #000;
+}
+
+/* Bauernumwandlung */
+.board,
+.board-inner {
+  position: relative;
+}
+
+.promotion {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(5, 7, 11, 0.6);
+}
+
+.promotion-row {
+  display: flex;
+  gap: 10px;
+  padding: 12px;
+  width: min(300px, 90%);
+  background: #10202e;
+  box-shadow: 0 0 0 3px #000, 0 0 0 6px var(--gold);
+}
+
+/* Bestenliste: Kopf bleibt stehen, nur die lange Spielerliste bewegt sich */
+.leaderboard {
+  overflow: hidden;
+}
+
+.board-list {
+  flex: 1 1 0 !important;
+  min-height: 0;
+  width: 100%;
+  padding: 6px 16px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.board-list > * {
+  flex-shrink: 0;
+}
+
+.lb-player,
+.vs-side strong {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lb-name {
+  min-width: 0;
+}
+
+/* Vergleich passt auf einen Bildschirm */
+.compare .vs-side {
+  padding: 6px 8px;
+  gap: 4px;
+  min-width: 0;
+  font-size: 16px;
+  display: grid;
+  grid-template-columns: auto auto;
+  justify-content: center;
+  justify-items: center;
+  align-items: center;
+}
+
+.compare .vs-side strong {
+  grid-column: 1 / -1;
+  grid-row: 1;
+}
+
+.compare .vs-side .avatar.big {
+  width: 48px !important;
+  height: 48px !important;
+  font-size: 28px !important;
+  margin: 0;
+}
+
+.compare .vs-mid {
+  font-size: 14px;
+}
+
+.compare-row {
+  padding: clamp(2px, 0.6vh, 6px) 0;
+}
+
+.compare-row:last-child {
+  border-bottom: none;
+}
+
+.compare .chart {
+  height: clamp(84px, 16vh, 130px);
+}
+
+.compare .actions .secondary {
+  padding: 9px;
+  font-size: 15px;
+}
+
+@media (max-height: 700px) {
+  /* Erklärungen gehören auch auf kleine iPhones: Platz ist da */
+  .slot-text {
+    display: block;
+  }
+
+  .slot-grid:not(.skills-grid) .slot-pedestal {
+    height: 46px !important;
+  }
+}
+
+@media (max-height: 700px) {
+  .compare-row {
+    font-size: 15px;
+    padding: 1px 0;
+  }
+
+  .compare .chart {
+    height: 76px;
+  }
+
+  .compare .actions .secondary {
+    padding: 6px;
+  }
+}
+
+.primary.modes-button {
+  background: #8a5cf0 !important;
+  color: #fff !important;
+}
+
+.celebrate-title {
+  text-shadow:
+    3px 3px 0 #000,
+    0 0 26px color-mix(in srgb, var(--glow) 55%, transparent);
 }

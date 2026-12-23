@@ -1,4 +1,3 @@
-import { useRef } from 'react'
 import RankBadge from './RankBadge'
 import Avatar from './Avatar'
 import { RANKS, TIERS, levelFor, rankFor } from './progression'
@@ -16,8 +15,6 @@ export default function ProfileScreen({ profile, stats, onEdit, onClose }: Props
   const current = rankFor(stats.rating)
   const lv = levelFor(stats.xp)
   const played = stats.solved + stats.failed
-  const currentRef = useRef<HTMLDivElement>(null)
-
 
   return (
     <div className="puzzle">
@@ -80,7 +77,6 @@ export default function ProfileScreen({ profile, stats, onEdit, onClose }: Props
                 return (
                   <div
                     key={r.index}
-                    ref={isCurrent ? currentRef : undefined}
                     className={`ladder-rank ${reached ? '' : 'locked'} ${isCurrent ? 'current' : ''}`}
                   >
                     <RankBadge rank={r} size={30} />

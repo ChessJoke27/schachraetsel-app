@@ -37,7 +37,7 @@ jobs:
         if: steps.cache.outputs.cache-hit != 'true'
         run: |
           mkdir -p .cache
-          curl -fsSL -o .cache/lichess_db_puzzle.csv.zst https://database.lichess.org/lichess_db_puzzle.csv.zst
+          curl -fsSL --retry 3 --retry-delay 10 -o .cache/lichess_db_puzzle.csv.zst https://database.lichess.org/lichess_db_puzzle.csv.zst
       - name: Rätselpakete erzeugen
         run: zstd -dc .cache/lichess_db_puzzle.csv.zst | node scripts/build-puzzles.mjs
       - id: month
@@ -53,7 +53,7 @@ jobs:
         # nur der Anfang der Monatsdatei (~120 MB), das reicht für viele tausend Partien
         run: |
           mkdir -p .cache-games
-          (curl -fsSL https://database.lichess.org/standard/lichess_db_standard_rated_${{ steps.month.outputs.month }}.pgn.zst || true) \
+          (curl -fsSL --retry 3 --retry-delay 10 https://database.lichess.org/standard/lichess_db_standard_rated_${{ steps.month.outputs.month }}.pgn.zst || true) \
             | head -c 120000000 > .cache-games/games-part.pgn.zst
       - name: Partiepakete erzeugen
         # die Datei ist abgeschnitten, darum meldet zstd am Ende einen Fehler: egal

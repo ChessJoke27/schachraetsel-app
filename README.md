@@ -22,7 +22,7 @@ Jeder Push auf `main` wird automatisch über GitHub Actions auf GitHub Pages ver
 
 1. Grundgerüst und Veröffentlichung ✓
 2. Rätseldatenbank (Lichess-Puzzle-Datenbank, CC0) ✓
-3. Rätsel lösen mit Schwierigkeitsauswahl und eigenem Rating ✓
+3. Rätsel lösen mit eigenem Rating ✓
 4. Analyse mit Stockfish ✓
 
 ## Lizenzen

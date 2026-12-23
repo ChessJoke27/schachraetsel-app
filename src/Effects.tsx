@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react'
+import { createPortal } from 'react-dom'
 
 export type EffectKind = 'confetti' | 'stars' | 'fireworks'
 
@@ -75,7 +76,7 @@ export default function Effects({ kinds, play, colors = COLORS }: { kinds: Effec
     if (!play || kinds.length === 0) return
     const canvas = ref.current!
     const ctx = canvas.getContext('2d')!
-    const dpr = window.devicePixelRatio || 1
+    const dpr = Math.min(2, window.devicePixelRatio || 1) // mehr sieht man nicht, kostet aber Tempo
     const w = window.innerWidth
     const h = window.innerHeight
     canvas.width = w * dpr
@@ -83,24 +84,28 @@ export default function Effects({ kinds, play, colors = COLORS }: { kinds: Effec
     ctx.scale(dpr, dpr)
     let ps = kinds.flatMap((k) => spawn(k, w, h, colors))
     let raf = 0
-    const tick = () => {
+    let last = 0
+    const tick = (now: number) => {
+      // Schritte in 1/60 s, damit die Effekte bei 120 Hz oder Rucklern gleich schnell laufen
+      const dt = last ? Math.min(3, (now - last) / (1000 / 60)) : 1
+      last = now
       ctx.clearRect(0, 0, w, h)
       for (const p of ps) {
-        p.life++
+        p.life += dt
         if (p.life < 0) continue
-        p.x += p.vx
-        p.y += p.vy
-        p.rot += p.vr
+        p.x += p.vx * dt
+        p.y += p.vy * dt
+        p.rot += p.vr * dt
         if (p.shape === 'rect') {
-          p.vy += 0.03
-          p.vx *= 0.99
+          p.vy += 0.03 * dt
+          p.vx *= 0.99 ** dt
         } else if (p.shape === 'star') {
-          p.vy += 0.12
-          p.vx *= 0.98
+          p.vy += 0.12 * dt
+          p.vx *= 0.98 ** dt
         } else {
-          p.vy += 0.05
-          p.vx *= 0.97
-          p.vy *= 0.97
+          p.vy += 0.05 * dt
+          p.vx *= 0.97 ** dt
+          p.vy *= 0.97 ** dt
         }
         const alpha = Math.max(0, 1 - p.life / p.max)
         ctx.globalAlpha = alpha
@@ -111,11 +116,10 @@ export default function Effects({ kinds, play, colors = COLORS }: { kinds: Effec
         if (p.shape === 'rect') ctx.fillRect(-p.size / 2, -p.size / 4, p.size, p.size / 2)
         else if (p.shape === 'star') drawStar(ctx, p.size / 2)
         else {
-          ctx.shadowColor = p.color
-          ctx.shadowBlur = 8
-          ctx.beginPath()
-          ctx.arc(0, 0, p.size, 0, Math.PI * 2)
-          ctx.fill()
+          // Funken als Pixel mit weichem Schein (shadowBlur ruckelt auf dem iPhone)
+          ctx.fillRect(-p.size, -p.size, p.size * 2, p.size * 2)
+          ctx.globalAlpha = alpha * 0.25
+          ctx.fillRect(-p.size * 2, -p.size * 2, p.size * 4, p.size * 4)
         }
         ctx.restore()
       }
@@ -128,5 +132,5 @@ export default function Effects({ kinds, play, colors = COLORS }: { kinds: Effec
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [play])
 
-  return <canvas ref={ref} className="effects-canvas" />
+  return createPortal(<canvas ref={ref} className="effects-canvas" />, document.body)
 }

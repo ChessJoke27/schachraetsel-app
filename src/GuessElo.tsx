@@ -5,9 +5,8 @@ import { Chess } from 'chess.js'
 import { Chessboard } from 'react-chessboard'
 import Celebration from './Celebration'
 import PixelIcon from './PixelIcon'
-import { usePieces } from './pieces'
-import { BOARDS, useInventory } from './inventory'
-import { usePrefs } from './prefs'
+import { useBoardOptions } from './boardOptions'
+import { germanSan } from './notation'
 import { getBest, saveBest, type GrantFn, type ModeGrant } from './modes'
 import { describeResult, describeTimeControl, formatClock, markSeen, randomGame, type Game } from './games'
 
@@ -56,10 +55,7 @@ export default function GuessElo({ grant, onExit, onAgain }: { grant: GrantFn; o
   const [total, setTotal] = useState(0)
   const [result, setResult] = useState<{ g: ModeGrant; record: boolean } | null>(null)
   const used = useRef(new Set<string>())
-  const pieces = usePieces()
-  const prefs = usePrefs()
-  const inv = useInventory()
-  const board = BOARDS.find((b) => b.id === inv.board) ?? BOARDS[0]
+  const boardOptions = useBoardOptions()
 
   useEffect(() => {
     let alive = true
@@ -176,8 +172,8 @@ export default function GuessElo({ grant, onExit, onAgain }: { grant: GrantFn; o
   }
 
   const moveNo = Math.ceil(ply / 2)
-  const lastSan = ply > 0 ? game.moves[ply - 1] : null
-  const verdict = diff <= 50 ? 'Volltreffer! 🎯' : diff <= 150 ? 'Super geschätzt!' : diff <= 300 ? 'Nah dran!' : diff <= 500 ? 'Geht so.' : 'Weit daneben.'
+  const lastSan = ply > 0 ? germanSan(game.moves[ply - 1]) : null
+  const verdict = diff <= 50 ? 'Volltreffer!' : diff <= 150 ? 'Super geschätzt!' : diff <= 300 ? 'Nah dran!' : diff <= 500 ? 'Geht so.' : 'Weit daneben.'
 
   let status: React.ReactNode
   if (revealed)
@@ -206,7 +202,7 @@ export default function GuessElo({ grant, onExit, onAgain }: { grant: GrantFn; o
         {tc.label}
         {game.opening ? ` · ${game.opening}` : ''}
       </div>
-      <div className={`status ${revealed ? 'status-solved' : ''}`}>{status}</div>
+      <div className={`status ${revealed ? (diff <= 300 ? 'status-solved' : 'status-wrong') : ''}`}>{status}</div>
 
       <PlayerBar color="b" elo={revealed ? game.blackElo : null} clock={blackClock} active={!watched && toMove === 'b'} />
       <div className="board elo-board">
@@ -214,14 +210,11 @@ export default function GuessElo({ grant, onExit, onAgain }: { grant: GrantFn; o
           options={{
             id: 'elo-game',
             position: replay.fens[ply],
-            pieces,
+            ...boardOptions,
             boardOrientation: 'white',
             squareStyles,
-            showNotation: prefs.showCoords,
             allowDragging: false,
             animationDurationInMs: Math.min(250, BASE_DELAY / speed / 2),
-            darkSquareStyle: { backgroundColor: board.dark },
-            lightSquareStyle: { backgroundColor: board.light },
           }}
         />
       </div>
@@ -229,19 +222,19 @@ export default function GuessElo({ grant, onExit, onAgain }: { grant: GrantFn; o
 
       <div className="replay-controls">
         <button className="secondary" onClick={() => step(0)} aria-label="Zum Anfang">
-          ⏮
+          <PixelIcon name="first" size={18} />
         </button>
         <button className="secondary" onClick={() => step(ply - 1)} aria-label="Zug zurück">
-          ‹
+          <PixelIcon name="prev" size={18} />
         </button>
         <button className="secondary" onClick={togglePlay} aria-label={autoplay ? 'Pause' : 'Abspielen'}>
-          {autoplay ? '⏸' : '▶'}
+          <PixelIcon name={autoplay ? 'pause' : 'play'} size={18} />
         </button>
         <button className="secondary" onClick={() => step(ply + 1)} aria-label="Zug vor">
-          ›
+          <PixelIcon name="next" size={18} />
         </button>
         <button className="secondary" onClick={() => step(end)} aria-label="Zum Ende">
-          ⏭
+          <PixelIcon name="last" size={18} />
         </button>
         <button
           className="secondary speed"
@@ -299,7 +292,7 @@ function GuessEnd({ total, record, g, onAgain, onExit }: { total: number; record
       <h1 className="shop-title">Elo raten</h1>
       <div className="end-score">{total}</div>
       <div className="end-unit">von {GUESS_ROUNDS * 100} Punkten</div>
-      {record ? <div className="end-record">🏆 Neuer Rekord!</div> : <div className="end-unit">Rekord: {getBest('guess')}</div>}
+      {record ? <div className="end-record"><PixelIcon name="trophy" size={22} /> Neuer Rekord!</div> : <div className="end-unit">Rekord: {getBest('guess')}</div>}
       <div className="reward">
         <span className="xp">+{g.xp} XP</span>
         <span className="coins-gain">

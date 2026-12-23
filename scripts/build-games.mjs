@@ -67,7 +67,7 @@ function handle(headers, movetext) {
     sans.push(t.replace(/[?!]+$/, ''))
   }
   if (sans.length < MIN_PLIES || sans.length > MAX_PLIES) return
-  const hasClocks = clocks.length === sans.length && clocks.every((c) => c !== undefined)
+  const hasClocks = clocks.length === sans.length && !clocks.includes(undefined) // every() würde Lücken überspringen
 
   accepted++
   let bucket = buckets.get(key)

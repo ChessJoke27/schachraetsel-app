@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import PuzzleScreen from './PuzzleScreen'
 import Celebration from './Celebration'
+import GrantLine from './GrantLine'
 import PixelIcon from './PixelIcon'
 import { randomPuzzle, type Puzzle } from './puzzles'
 import { getBest, saveBest, type GrantFn, type ModeGrant, type ModeId } from './modes'
@@ -17,10 +18,10 @@ interface Common {
 
 type MenuId = ModeId | 'memory'
 const MODES: { id: ModeId; icon: string; name: string; text: string; best: string }[] = [
-  { id: 'rush', icon: '⏱️', name: 'Zeitrennen', text: '3 Minuten, 3 Leben. Die Rätsel werden immer schwerer.', best: 'gelöst' },
-  { id: 'rebuild', icon: '🧠', name: 'Gedächtnis', text: 'Blindrätsel, Stellungen nachbauen und mehr.', best: 'Level' },
-  { id: 'mystery', icon: '❓', name: 'Geheime Figur', text: 'Errate erst die versteckte Figur, dann löse das Rätsel.', best: 'in Serie' },
-  { id: 'guess', icon: '🎯', name: 'Elo raten', text: 'Schau eine echte Partie und schätze den Elo-Schnitt beider Spieler.', best: 'Punkte' },
+  { id: 'rush', icon: 'clock', name: 'Zeitrennen', text: '3 Minuten, 3 Leben. Die Rätsel werden immer schwerer.', best: 'gelöst' },
+  { id: 'rebuild', icon: 'brain', name: 'Gedächtnis', text: 'Blindrätsel, Stellungen nachbauen und mehr.', best: 'Level' },
+  { id: 'mystery', icon: 'question', name: 'Geheime Figur', text: 'Errate erst die versteckte Figur, dann löse das Rätsel.', best: 'in Serie' },
+  { id: 'guess', icon: 'target', name: 'Elo raten', text: 'Schau eine echte Partie und schätze den Elo-Schnitt beider Spieler.', best: 'Punkte' },
 ]
 
 export default function ModesScreen({ rating, grant, onClose }: { rating: number; grant: GrantFn; onClose: () => void }) {
@@ -57,7 +58,7 @@ export default function ModesScreen({ rating, grant, onClose }: { rating: number
       <div className="mode-list">
         {MODES.map((m) => (
           <button key={m.id} className="mode-card" onClick={() => setMode(m.id === 'rebuild' ? 'memory' : m.id)}>
-            <span className="mode-icon">{m.icon}</span>
+            <PixelIcon name={m.icon} size={36} />
             <span className="mode-text">
               <strong>{m.name}</strong>
               <small>{m.text}</small>
@@ -74,7 +75,7 @@ export default function ModesScreen({ rating, grant, onClose }: { rating: number
   )
 }
 
-function Loading({ onExit, text = 'Lade Rätsel …' }: { onExit: () => void; text?: string }) {
+function Loading({ onExit, error, onRetry }: { onExit: () => void; error?: string | null; onRetry?: () => void }) {
   return (
     <div className="puzzle">
       <header className="puzzle-top">
@@ -82,18 +83,14 @@ function Loading({ onExit, text = 'Lade Rätsel …' }: { onExit: () => void; te
           ‹ Zurück
         </button>
       </header>
-      <div className="status">{text}</div>
-    </div>
-  )
-}
-
-function GrantLine({ g }: { g: ModeGrant }) {
-  return (
-    <div className="reward">
-      <span className="xp">+{g.xp} XP</span>
-      <span className="coins-gain">
-        +{g.coins} <PixelIcon name="coin" size={16} />
-      </span>
+      <div className={`status ${error ? 'status-wrong' : ''}`}>{error ?? 'Lade Rätsel …'}</div>
+      {error && onRetry && (
+        <div className="actions">
+          <button className="primary" onClick={onRetry}>
+            Nochmal versuchen
+          </button>
+        </div>
+      )}
     </div>
   )
 }
@@ -124,7 +121,7 @@ function EndScreen({
       <h1 className="shop-title">{title}</h1>
       <div className="end-score">{score}</div>
       <div className="end-unit">{unit}</div>
-      {record ? <div className="end-record">🏆 Neuer Rekord!</div> : <div className="end-unit">Rekord: {best}</div>}
+      {record ? <div className="end-record"><PixelIcon name="trophy" size={22} /> Neuer Rekord!</div> : <div className="end-unit">Rekord: {best}</div>}
       <GrantLine g={g} />
       <div className="done-actions">
         <button className="secondary" onClick={onExit}>
@@ -152,21 +149,40 @@ function Rush({ rating, grant, onExit, onAgain }: Common & { onAgain: () => void
   const seen = useRef(new Set<string>())
   const over = useRef(false)
   const solvedRef = useRef(0)
+  const livesRef = useRef(3)
+  const [error, setError] = useState<string | null>(null)
+  const retry = useRef(0)
+  const nextRef = useRef(() => {})
 
   const next = useCallback(() => {
     if (over.current) return
-    randomPuzzle(target.current, seen.current).then((p) => {
-      seen.current.add(p.id)
-      if (!over.current) setPuzzle((old) => ({ p, n: (old?.n ?? 0) + 1 }))
-    })
+    randomPuzzle(target.current, seen.current)
+      .then((p) => {
+        seen.current.add(p.id)
+        setError(null)
+        if (!over.current) setPuzzle((old) => ({ p, n: (old?.n ?? 0) + 1 }))
+      })
+      .catch((e: Error) => {
+        // Verbindung weg: weiter versuchen, solange die Runde läuft
+        setError(e.message)
+        if (!over.current) retry.current = window.setTimeout(() => nextRef.current(), 2000)
+      })
   }, [])
+  useEffect(() => {
+    nextRef.current = next
+    over.current = false
+    return () => {
+      over.current = true
+      window.clearTimeout(retry.current)
+    }
+  }, [next])
 
   const finish = useCallback(() => {
     if (over.current) return
     over.current = true
     const n = solvedRef.current
     const record = saveBest('rush', n)
-    setResult({ g: grant(n * 8, n * 3), record })
+    setResult({ g: grant(n * 8, n * 3, { puzzles: n }), record })
   }, [grant])
 
   useEffect(next, [next])
@@ -188,19 +204,18 @@ function Rush({ rating, grant, onExit, onAgain }: Common & { onAgain: () => void
       setSolved(solvedRef.current)
       target.current += 60
     } else {
-      setLives((l) => {
-        if (l <= 1) window.setTimeout(finish, 900)
-        return l - 1
-      })
+      livesRef.current--
+      setLives(livesRef.current)
+      if (livesRef.current <= 0) window.setTimeout(finish, 800)
     }
     return null
   }
 
   if (result)
     return (
-      <EndScreen title={timeLeft === 0 ? 'Zeit um!' : 'Keine Leben mehr!'} score={solved} unit="Rätsel gelöst" record={result.record} best={getBest('rush')} g={result.g} onAgain={onAgain} onExit={onExit} />
+      <EndScreen title={timeLeft === 0 ? 'Zeit um!' : lives <= 0 ? 'Keine Leben mehr!' : 'Beendet'} score={solved} unit="Rätsel gelöst" record={result.record} best={getBest('rush')} g={result.g} onAgain={onAgain} onExit={onExit} />
     )
-  if (!puzzle) return <Loading onExit={onExit} />
+  if (!puzzle) return <Loading onExit={onExit} error={error} />
   const mm = Math.floor(timeLeft / 60)
   const ss = String(timeLeft % 60).padStart(2, '0')
   return (
@@ -210,12 +225,16 @@ function Rush({ rating, grant, onExit, onAgain }: Common & { onAgain: () => void
       quick
       onResult={onResult}
       onNext={next}
-      onHome={onExit}
+      onHome={() => (solvedRef.current > 0 ? finish() : onExit())} // Gelöstes geht beim Verlassen nicht verloren
       headerRight={
         <span className="mode-hud">
-          <span className={timeLeft <= 20 ? 'hud-hot' : ''}>⏱ {mm}:{ss}</span>
-          <span>{'❤️'.repeat(lives) + '🖤'.repeat(3 - lives)}</span>
-          <span>✔ {solved}</span>
+          <span className={timeLeft <= 20 ? 'hud-hot' : ''}><PixelIcon name="clock" size={18} /> {mm}:{ss}</span>
+          <span className="hearts" aria-label={`${lives} Leben`}>
+            {[1, 2, 3].map((n) => (
+              <PixelIcon key={n} name={n <= lives ? 'heart' : 'heartEmpty'} size={18} />
+            ))}
+          </span>
+          <span><PixelIcon name="check" size={16} /> {solved}</span>
         </span>
       }
     />
@@ -232,13 +251,27 @@ function PuzzleLoop({ mode, level = 'hard', rating, grant, onExit }: Common & { 
   const [best, setBest] = useState(() => getBest(key))
   const seen = useRef(new Set<string>())
 
+  const [error, setError] = useState<string | null>(null)
+  const [loading, setLoading] = useState(false)
+  const busy = useRef(false)
+
   const next = useCallback(() => {
+    if (busy.current) return // Doppeltipp
+    busy.current = true
+    setLoading(true)
+    setError(null)
     const drop = { easy: 500, medium: 400, hard: 200 }[level]
     const target = mode === 'blind' ? Math.max(400, rating - drop) : rating
-    randomPuzzle(target, seen.current).then((p) => {
-      seen.current.add(p.id)
-      setCurrent((old) => ({ p, n: (old?.n ?? 0) + 1 }))
-    })
+    randomPuzzle(target, seen.current)
+      .then((p) => {
+        seen.current.add(p.id)
+        setCurrent((old) => ({ p, n: (old?.n ?? 0) + 1 }))
+      })
+      .catch((e: Error) => setError(e.message))
+      .finally(() => {
+        busy.current = false
+        setLoading(false)
+      })
   }, [mode, rating, level])
   useEffect(next, [next])
 
@@ -249,24 +282,26 @@ function PuzzleLoop({ mode, level = 'hard', rating, grant, onExit }: Common & { 
     const r = puzzle!.rating
     const factor = mode === 'blind' ? 1.5 : 1
     const g = won
-      ? grant(Math.round((10 + r / 100) * factor), Math.round((5 + Math.floor(r / 250)) * factor), puzzle!.id)
-      : grant(2, 1, puzzle!.id)
-    return { delta: 0, xp: g.xp, coins: g.coins, levelUp: g.levelUp, rankUp: null, shieldUsed: false, boosted: false, unrated: true }
+      ? grant(Math.round((10 + r / 100) * factor), Math.round((5 + Math.floor(r / 250)) * factor), { puzzleId: puzzle!.id })
+      : grant(2, 1, { puzzleId: puzzle!.id })
+    return { delta: 0, xp: g.xp, coins: g.coins, levelUp: g.levelUp, rankUp: null, shieldUsed: false, boosted: g.boosted, unrated: true }
   }
 
-  if (!puzzle) return <Loading onExit={onExit} />
+  if (!puzzle) return <Loading onExit={onExit} error={error} onRetry={next} />
   return (
     <PuzzleScreen
       key={current!.n}
       puzzle={puzzle}
       variant={mode}
       blindLevel={level}
+      loading={loading}
+      loadError={error}
       onResult={onResult}
       onNext={next}
       onHome={onExit}
       headerRight={
         <span className="mode-hud">
-          <span>🔥 {streak}</span>
+          <span><PixelIcon name="streakShield" size={18} /> {streak}</span>
           <span>Rekord {best}</span>
         </span>
       }

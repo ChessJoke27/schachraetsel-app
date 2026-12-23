@@ -1,5 +1,6 @@
 // Eigenes Rating und Fortschritt, gespeichert auf dem Gerät (localStorage).
 import { levelFor, rankFor, xpFor, type Rank } from './progression'
+import { store } from './storage'
 
 export interface Stats {
   rating: number
@@ -53,7 +54,7 @@ function defaultStats(): Stats {
 }
 
 export function saveStats(s: Stats) {
-  localStorage.setItem(KEY, JSON.stringify(s))
+  store(KEY, JSON.stringify(s))
 }
 
 /** Elo-Wertung: wie stark ändert sich dein Rating bei diesem Ergebnis? */
@@ -74,9 +75,10 @@ export function recordResult(
   won: boolean,
   opts: ResultOptions = { xpMultiplier: 1, keepStreak: false },
 ): { stats: Stats; reward: Reward } {
-  const delta = ratingChange(s.rating, puzzleRating, s.solved + s.failed, won)
   const streak = won ? s.streak + 1 : opts.keepStreak ? s.streak : 0
-  const rating = Math.max(100, s.rating + delta)
+  const rating = Math.max(START_RATING, s.rating + ratingChange(s.rating, puzzleRating, s.solved + s.failed, won))
+  // die tatsächliche Änderung: an der Untergrenze geht nichts mehr verloren
+  const delta = rating - s.rating
   const xpGain = Math.round(xpFor(won, puzzleRating, streak) * opts.xpMultiplier)
   const oldLevel = levelFor(s.xp).level
   const newLevel = levelFor(s.xp + xpGain).level

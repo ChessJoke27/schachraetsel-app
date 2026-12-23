@@ -1,5 +1,6 @@
 -- Schachrätsel: Datenbank für Mehrspieler (Bestenliste, Freunde, Fortschritt)
 -- In Supabase: SQL Editor > New query > alles einfügen > Run
+-- Kann jederzeit nochmal ausgeführt werden, vorhandene Spieler und Freunde bleiben erhalten.
 
 create table if not exists public.players (
   id uuid primary key references auth.users (id) on delete cascade,
@@ -46,11 +47,18 @@ create policy players_read on public.players for select using (true);
 create policy players_insert on public.players for insert with check (auth.uid() = id);
 create policy players_update on public.players for update using (auth.uid() = id) with check (auth.uid() = id);
 
+-- Bestenliste und Freunde schnell finden
+create index if not exists players_rating_idx on public.players (rating desc);
+create index if not exists friends_friend_idx on public.friends (friend_id);
+
 -- Freunde: nur die eigenen sehen und löschen; hinzufügen über add_friend()
 drop policy if exists friends_read on public.friends;
 drop policy if exists friends_delete on public.friends;
 create policy friends_read on public.friends for select using (auth.uid() = player_id);
-create policy friends_delete on public.friends for delete using (auth.uid() = player_id);
+-- löschen dürfen beide Seiten, damit eine Freundschaft auch auf beiden Seiten endet
+create policy friends_delete on public.friends for delete using (auth.uid() in (player_id, friend_id));
+drop policy if exists friends_read_reverse on public.friends;
+create policy friends_read_reverse on public.friends for select using (auth.uid() = friend_id);
 
 -- Tagesstatistik: alle dürfen lesen (Vergleich), jeder schreibt nur sich selbst
 drop policy if exists daily_read on public.daily_stats;
@@ -94,3 +102,10 @@ grant usage on schema public to anon, authenticated;
 grant select, insert, update on public.players to authenticated;
 grant select, delete on public.friends to authenticated;
 grant select, insert, update on public.daily_stats to authenticated;
+
+-- Unsinnige Werte ablehnen (gilt für neue Einträge, vorhandene bleiben unangetastet)
+alter table public.players drop constraint if exists players_sane;
+alter table public.players add constraint players_sane check (
+  rating between 100 and 5000 and peak_rank between 0 and 47 and level >= 1 and xp >= 0
+  and solved >= 0 and failed >= 0 and streak >= 0 and best_streak >= 0
+) not valid;

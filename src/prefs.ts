@@ -1,5 +1,6 @@
 // Einstellungen der App, gespeichert auf dem Gerät.
 import { useSyncExternalStore } from 'react'
+import { store } from './storage'
 
 export type MoveSpeed = 'fast' | 'normal' | 'slow'
 
@@ -40,7 +41,7 @@ export function getPrefs(): Prefs {
 
 export function setPref<K extends keyof Prefs>(key: K, value: Prefs[K]) {
   cache = { ...getPrefs(), [key]: value }
-  localStorage.setItem(KEY, JSON.stringify(cache))
+  store(KEY, JSON.stringify(cache))
   listeners.forEach((l) => l())
 }
 
