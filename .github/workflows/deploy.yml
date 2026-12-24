@@ -47,14 +47,14 @@ jobs:
         uses: actions/cache@v4
         with:
           path: .cache-games
-          key: lichess-games-${{ steps.month.outputs.month }}
+          key: lichess-games-v2-${{ steps.month.outputs.month }}
       - name: Echte Partien für "Elo raten" herunterladen
         if: steps.games-cache.outputs.cache-hit != 'true'
-        # nur der Anfang der Monatsdatei (~120 MB), das reicht für viele tausend Partien
+        # nur der Anfang der Monatsdatei (~600 MB): genug analysierte Partien für alle Elo-Stufen
         run: |
           mkdir -p .cache-games
           (curl -fsSL --retry 3 --retry-delay 10 https://database.lichess.org/standard/lichess_db_standard_rated_${{ steps.month.outputs.month }}.pgn.zst || true) \
-            | head -c 120000000 > .cache-games/games-part.pgn.zst
+            | head -c 600000000 > .cache-games/games-part.pgn.zst
       - name: Partiepakete erzeugen
         # die Datei ist abgeschnitten, darum meldet zstd am Ende einen Fehler: egal
         run: (zstd -dc .cache-games/games-part.pgn.zst 2>/dev/null || true) | node scripts/build-games.mjs
