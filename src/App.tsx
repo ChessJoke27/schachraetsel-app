@@ -214,7 +214,7 @@ export default function App() {
         </button>
       </div>
 
-      <p className="version">Version 2.1</p>
+      <p className="version">Version 2.2</p>
     </main>
   )
 }
